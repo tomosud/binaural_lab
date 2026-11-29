@@ -15,6 +15,7 @@ import { makeBank, whistle } from './sounds.js';
 import { applyFrontCue } from '../js/front-cue.js';
 import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq, saveEq } from '../js/eq.js';
 import { TurnGuide, installTurnGuideCss } from '../js/turn-guide.js';
+import { setCamPreview } from '../js/cam-preview.js';
 import { directionWord } from '../walker/speech.js';
 
 const LAB_BASE = new URL('../', import.meta.url);
@@ -23,7 +24,7 @@ const EAR = 1.5;
 const GROUND = -EAR;
 const MAX_R = 215; // 実際の位置で鳴らせる距離の上限
 const FAR_R = 200; // それより遠い音を置く距離
-const VOICES = 16;
+const VOICES = 24;
 const DEG = Math.PI / 180;
 const VIEW_R = 225; // 地図に映す半径（m）
 
@@ -35,14 +36,15 @@ const dbToGain = (db) => Math.pow(10, db / 20);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const S = {
-  rate: 8, // 発/分
+  rate: 6, // 近くに着弾（発/分）
+  flyRate: 4, // 頭上を通過（発/分）
   minR: 30,
   maxR: 180,
   dir: 'all',
   far: true,
   guns: false,
   gunRate: 6, // 連射/分
-  vol: -10,
+  vol: 0,
   rev: 0,
   frontFix: true,
   wind: true,
@@ -51,12 +53,13 @@ const S = {
 };
 
 // 音源ごとの音量（空間化側の gain。1/r の減衰の前の値）
-const GAIN = { explosion: 22, whistle: 3.2, debris: 1.6, farBoom: 40, mg: 6, rifle: 7, crack: 1.4 };
+const GAIN = { explosion: 22, whistle: 25, debris: 1.6, farBoom: 40, mg: 6, rifle: 7, crack: 1.4 };
 
 let A = null; // 音声まわり
 const events = []; // 描画用: 砲弾・着弾・銃撃
 const craters = [];
 let lastInfo = null;
+let lastFly = null;
 
 // ---- 音声 ----
 async function startAudio() {
@@ -215,6 +218,15 @@ function playFar(buffer, emitTime, dir, dist, gain, z = 0) {
   return when + FAR_R / C; // 聞こえる時刻
 }
 
+// 飛んでいる砲弾: 直接音と、地面で反射した音（地面に対して鏡に映した位置の音源）の 2 つで鳴らす。
+// 反射音は少し遅れて届くので、通り過ぎるときに音色がうねる（ジェット機の通過で聞こえる「シュワー」）
+const GROUND_REFL = 0.55; // 地面の反射の強さ（草地を想定）
+function playFlight(buffer, when, pos, vel, gain) {
+  play(buffer, when, { pos, vel, gain, hold: 1.0 });
+  const mz = 2 * GROUND - pos.z;
+  play(buffer, when, { pos: { x: pos.x, y: pos.y, z: mz }, vel: { x: vel.x, y: vel.y, z: -vel.z }, gain: gain * GROUND_REFL, lpHz: 5000, hold: 1.0 });
+}
+
 // ---- 砲撃 ----
 const DIR_CENTER = { front: 0, back: 180, left: 90, right: -90 };
 
@@ -262,7 +274,7 @@ function fireShell(target = null) {
     events.push({ type: 'fire', bearing: bb, t: tFire, heard });
   }
   // 飛来音（動く音源）
-  at(tWhistle, () => play(whistle(ctx, W), tWhistle, { pos: Sx, vel, gain: GAIN.whistle, hold: 1.0 }), 0.3);
+  at(tWhistle, () => playFlight(whistle(ctx, W), tWhistle, Sx, vel, GAIN.whistle), 0.3);
   // 爆発
   at(tImpact, () => {
     play(pick(A.bank.explosion), tImpact, { pos: I, gain: GAIN.explosion * rnd(0.8, 1.2), rate: rnd(0.9, 1.1), hold: 2.5 });
@@ -277,6 +289,46 @@ function fireShell(target = null) {
     }
   });
   events.push({ type: 'shell', B, I, Sx, vel, tFire, tWhistle, tImpact, dist });
+}
+
+// 頭上を通り過ぎて、後ろの遠くに落ちる砲弾
+function flyOver() {
+  if (!A) return;
+  const ctx = A.ctx;
+  const tFire = ctx.currentTime + 0.15;
+  const b = bearingForMode(); // 来る方向
+  const from = { x: Math.cos(b), y: Math.sin(b) };
+  const side = { x: -from.y, y: from.x };
+  const lateral = Math.random() < 0.6 ? rnd(-12, 12) : rnd(-60, 60); // 真上か、少し横
+  const height = rnd(10, 45); // 耳からの高さ
+  const descent = rnd(3, 10) * DEG;
+  const speed = rnd(180, 260);
+  const u = { x: -from.x, y: -from.y }; // 進む向き（水平）
+  const vel = { x: speed * Math.cos(descent) * u.x, y: speed * Math.cos(descent) * u.y, z: -speed * Math.sin(descent) };
+  // いちばん近づく点（真上 or 横）を基準に、215 m の円に入る所から出る所まで
+  const C0 = { x: side.x * lateral, y: side.y * lateral, z: height };
+  const along = Math.sqrt(Math.max(0, MAX_R * MAX_R - lateral * lateral - height * height));
+  const tIn = along / speed; // 最接近までの時間
+  const W = 2 * tIn;
+  const Sx = { x: C0.x - vel.x * tIn, y: C0.y - vel.y * tIn, z: C0.z - vel.z * tIn };
+  const batteryDist = rnd(1500, 3500);
+  const B = { x: from.x * batteryDist, y: from.y * batteryDist };
+  const flight = batteryDist / 250;
+  const tEnter = tFire + flight - tIn; // 頭上を通るのは発射の flight 秒後あたり
+  const tExit = tEnter + W;
+  // 抜けた先の遠い着弾
+  const beyond = rnd(500, 1500);
+  const tFarImpact = tExit + (beyond - MAX_R) / speed;
+  const exitPos = { x: Sx.x + vel.x * W, y: Sx.y + vel.y * W };
+  const farDir = { x: exitPos.x / Math.hypot(exitPos.x, exitPos.y), y: exitPos.y / Math.hypot(exitPos.x, exitPos.y) };
+
+  if (S.far) {
+    const heard = playFar(pick(A.bank.farBoom), tFire, from, batteryDist, GAIN.farBoom, 5);
+    events.push({ type: 'fire', bearing: b, t: tFire, heard });
+  }
+  at(tEnter, () => playFlight(whistle(ctx, W, { tone: rnd(0.15, 0.4) }), tEnter, Sx, vel, GAIN.whistle), 0.3);
+  const heard = playFar(pick(A.bank.explosion), tFarImpact, farDir, beyond, GAIN.explosion, -EAR);
+  events.push({ type: 'fly', B, Sx, vel, tFire, tEnter, tExit, farDir, beyond, tFarImpact, heard, closest: Math.hypot(lateral, height) });
 }
 
 // ---- 銃撃 ----
@@ -342,10 +394,14 @@ function farAmbience() {
 }
 
 // ---- 進行 ----
-let nextShell = 0, nextBurst = 0, nextFar = 0;
+let nextShell = 0, nextFly = 0, nextBurst = 0, nextFar = 0;
 function tick() {
   if (!A || !S.running) return;
   const t = A.ctx.currentTime;
+  if (S.flyRate > 0 && t >= nextFly) {
+    flyOver();
+    nextFly = t + (60 / S.flyRate) * rnd(0.4, 1.6);
+  }
   if (S.rate > 0 && t >= nextShell) {
     fireShell();
     nextShell = t + (60 / S.rate) * rnd(0.4, 1.6);
@@ -359,7 +415,7 @@ function tick() {
     nextFar = t + rnd(3, 9);
   }
   // 古い描画用の記録を捨てる
-  while (events.length && t - (events[0].tImpact || events[0].heard || events[0].t0 || events[0].t) > 8) events.shift();
+  while (events.length && t - (events[0].tImpact || events[0].tFarImpact || events[0].heard || events[0].t0 || events[0].t) > 8) events.shift();
 }
 setInterval(tick, 50);
 
@@ -485,6 +541,55 @@ function render() {
           g2.lineWidth = 1;
         }
       }
+    } else if (e.type === 'fly') {
+      // 頭上を通る砲弾
+      if (now >= e.tFire && now < e.tExit + 0.5) {
+        let x, y, z;
+        if (now >= e.tEnter) {
+          const dt = now - e.tEnter;
+          x = e.Sx.x + e.vel.x * dt; y = e.Sx.y + e.vel.y * dt; z = e.Sx.z + e.vel.z * dt;
+        } else {
+          const f = (now - e.tFire) / (e.tEnter - e.tFire);
+          x = e.B.x + (e.Sx.x - e.B.x) * f; y = e.B.y + (e.Sx.y - e.B.y) * f; z = 300;
+        }
+        if (Math.hypot(x, y) < VIEW_R) {
+          const [sx, sy] = toScreen(v, x, y);
+          g2.fillStyle = css('--shell');
+          g2.beginPath();
+          g2.arc(sx, sy, 3 + clamp(z / 25, 0, 5), 0, 2 * Math.PI);
+          g2.fill();
+          // 進む向きの線
+          const [ax, ay] = toScreen(v, x + e.vel.x * 0.25, y + e.vel.y * 0.25);
+          g2.strokeStyle = css('--shell');
+          g2.globalAlpha = 0.6;
+          g2.beginPath();
+          g2.moveTo(sx, sy);
+          g2.lineTo(ax, ay);
+          g2.stroke();
+          g2.globalAlpha = 1;
+          g2.fillStyle = css('--muted');
+          g2.font = '10px system-ui';
+          g2.fillText(`高さ ${Math.round(z + EAR)} m`, sx + 8, sy - 6);
+        }
+      }
+      // 遠くの着弾（地図の端に閃光）
+      const age = now - e.tFarImpact;
+      if (age >= 0 && age < 1.2) {
+        const [sx, sy] = toScreen(v, e.farDir.x * (VIEW_R - 4), e.farDir.y * (VIEW_R - 4));
+        g2.fillStyle = css('--flash');
+        g2.globalAlpha = 1 - age / 1.2;
+        g2.beginPath();
+        g2.arc(sx, sy, 9, 0, 2 * Math.PI);
+        g2.fill();
+        g2.globalAlpha = 1;
+        g2.fillStyle = css('--muted');
+        g2.font = '10px system-ui';
+        g2.fillText(`${Math.round(e.beyond)} m 先に着弾`, sx - 30, sy + (sy < v.cy ? 22 : -14));
+      }
+      if (!e.reported && now >= e.tEnter + (e.tExit - e.tEnter) / 2) {
+        e.reported = true;
+        lastFly = e;
+      }
     } else if (e.type === 'burst') {
       const [gx, gy] = toScreen(v, e.g.x, e.g.y);
       g2.fillStyle = css('--gun');
@@ -530,6 +635,9 @@ function render() {
     const az = wrap(Math.atan2(e.I.y, e.I.x) - S.head.yaw) / DEG;
     $('readout').textContent = `最後の着弾: ${directionWord(az)}、${Math.round(e.dist)} m（光ってから音が届くまで ${(e.dist / C).toFixed(2)} 秒）`;
   }
+  if (lastFly) {
+    $('readoutFly').textContent = `最後の通過: 頭上 ${Math.round(lastFly.closest)} m を時速 ${Math.round(Math.hypot(lastFly.vel.x, lastFly.vel.y, lastFly.vel.z) * 3.6)} km で通過 → ${Math.round(lastFly.beyond)} m 先に着弾`;
+  }
   if (A && A.stats) {
     const lim = A.limiterStats && A.limiterStats.minGain !== undefined ? `、リミッター最小 ${(20 * Math.log10(Math.max(1e-6, A.limiterStats.minGain))).toFixed(1)} dB` : '';
     $('engineStats').textContent = `空間化の負荷 ${(A.stats.load * 100).toFixed(0)}%${lim}`;
@@ -556,6 +664,7 @@ function bindRange(id, key, fmt, onChange) {
 
 function initUi() {
   bindRange('rate', 'rate', (v) => (v ? `${v} 発/分` : '止める'));
+  bindRange('flyRate', 'flyRate', (v) => (v ? `${v} 発/分` : '止める'));
   bindRange('minR', 'minR', (v) => `${v} m`, () => {
     if (S.maxR < S.minR + 10) {
       S.maxR = Math.min(210, S.minR + 10);
@@ -565,7 +674,7 @@ function initUi() {
   });
   bindRange('maxR', 'maxR', (v) => `${v} m`);
   bindRange('gunRate', 'gunRate', (v) => `${v} 回/分`);
-  bindRange('vol', 'vol', (v) => `${v} dB`, applyLevels);
+  bindRange('vol', 'vol', (v) => `${v > 0 ? '+' : ''}${v} dB`, applyLevels);
   bindRange('rev', 'rev', (v) => `${v > 0 ? '+' : ''}${v} dB`, applyLevels);
   $('dir').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -607,6 +716,7 @@ function initUi() {
     if (tracker) {
       tracker.stop();
       tracker = null;
+      setCamPreview($('cam'), false);
       if (guide) guide.hide();
       S.head = { yaw: Number(yaw.value) * DEG, pitch: 0, roll: 0 };
       sendHead();
@@ -632,6 +742,7 @@ function initUi() {
       $('btnTrack').textContent = '📷 カメラを止める';
       $('btnCalib').disabled = false;
       await tracker.start();
+      setCamPreview($('cam'), true);
       if (!guide) {
         installTurnGuideCss();
         guide = new TurnGuide($('turnGuideHost'));
@@ -640,6 +751,7 @@ function initUi() {
     } catch (err) {
       console.error(err);
       tracker = null;
+      setCamPreview($('cam'), false);
       yaw.disabled = false;
       $('btnTrack').textContent = '📷 カメラで頭の向きを追う';
       $('trackStatus').textContent = `開始できませんでした: ${err.message || err}`;
@@ -675,6 +787,7 @@ function initUi() {
       S.running = true;
       applyLevels();
       nextShell = A.ctx.currentTime + 0.5;
+      nextFly = A.ctx.currentTime + 3;
       nextBurst = A.ctx.currentTime + 4;
       nextFar = A.ctx.currentTime + 1;
       $('btnPause').disabled = false;
@@ -701,4 +814,4 @@ function initUi() {
 initUi();
 
 // 動作確認用
-window.__battle = { S, events, craters, GAIN, fireShell, burst, render, get A() { return A; } };
+window.__battle = { S, events, craters, GAIN, fireShell, flyOver, burst, render, get A() { return A; } };

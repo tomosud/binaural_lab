@@ -9,6 +9,7 @@ import { ListeningTest, EXT_LABELS } from './listening-test.js';
 import { runSelfTest } from './selftest.js';
 import { applyFrontCue } from './front-cue.js';
 import { TurnGuide, installTurnGuideCss } from './turn-guide.js';
+import { setCamPreview } from './cam-preview.js';
 
 const $ = (id) => document.getElementById(id);
 const FS = 48000;
@@ -613,6 +614,7 @@ async function toggleTracking(on) {
       });
       tracker.invertYaw = $('htInvert').checked;
       await tracker.start();
+      setCamPreview($('video'), true);
       state.headTracking = true;
       if (!turnGuide) {
         installTurnGuideCss();
@@ -630,6 +632,7 @@ async function toggleTracking(on) {
     state.headTracking = false;
     if (tracker) tracker.stop();
     tracker = null;
+    setCamPreview($('video'), false);
     $('htCalib').disabled = true;
     pushParams();
   }

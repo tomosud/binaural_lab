@@ -10,7 +10,7 @@
 <body>
 <header>
   <h1>Battlefield</h1>
-  <span class="sub">砲弾が飛んできて、まわりに着弾します（イヤホンで、音量は控えめから）</span>
+  <span class="sub">砲弾が飛んできて、まわりに着弾します（イヤホンで聴いてください）</span>
   <nav><a href="../">Binaural Lab</a> <a href="../808/">808</a> <a href="../walker/">Walker</a></nav>
 </header>
 
@@ -18,7 +18,8 @@
   <section class="stage">
     <canvas id="view" width="640" height="640"></canvas>
     <div class="readout" id="readout">—</div>
-    <p class="hint">地図をクリックすると、そこに砲弾が落ちます。光ってから音が届くまでの遅れ（音速 343 m/s）は、広がる輪で見えます。輪があなたに届いた瞬間に聞こえます。</p>
+    <div class="readout small" id="readoutFly"></div>
+    <p class="hint">頭上を通る砲弾は、近づくと高く、真上で急に低くなって遠ざかります（ドップラー）。地面からの反射も鳴らしているので、通り過ぎるときに音色がうねります。地図をクリックすると、そこに砲弾が落ちます。光ってから音が届くまでの遅れ（音速 343 m/s）は、広がる輪で見えます。輪があなたに届いた瞬間に聞こえます。</p>
   </section>
 
   <section class="controls">
@@ -30,7 +31,8 @@
     <p id="status" class="muted small">爆発音は大きいので、最初は小さめの音量で聴いてください。</p>
 
     <h2>砲撃</h2>
-    <label class="field">頻度 <input id="rate" type="range" min="0" max="30" step="1" value="8"> <output id="rateOut"></output></label>
+    <label class="field">近くに着弾 <input id="rate" type="range" min="0" max="30" step="1" value="6"> <output id="rateOut"></output></label>
+    <label class="field">頭上を通過 <input id="flyRate" type="range" min="0" max="20" step="1" value="4"> <output id="flyRateOut"></output></label>
     <label class="field">最も近い着弾 <input id="minR" type="range" min="15" max="150" step="5" value="30"> <output id="minROut"></output></label>
     <label class="field">最も遠い着弾 <input id="maxR" type="range" min="40" max="210" step="5" value="180"> <output id="maxROut"></output></label>
     <div class="seg" id="dir">
@@ -57,7 +59,7 @@
     <video id="cam" playsinline muted hidden></video>
 
     <h2>音</h2>
-    <label class="field">音量 <input id="vol" type="range" min="-30" max="0" step="1" value="-10"> <output id="volOut"></output></label>
+    <label class="field">音量 <input id="vol" type="range" min="-24" max="6" step="1" value="0"> <output id="volOut"></output></label>
     <label class="field">こだま <input id="rev" type="range" min="-18" max="6" step="1" value="0"> <output id="revOut"></output></label>
     <label class="field">イヤホン EQ <select id="eqPreset" style="grid-column: span 2; min-width: 0"></select></label>
     <label class="check"><input id="frontFix" type="checkbox" checked> 前方の補正（7 kHz ノッチ）</label>

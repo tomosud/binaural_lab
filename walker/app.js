@@ -13,6 +13,7 @@ import { initTts, synthesize, positionLine, chatLine, directionWord } from './sp
 import { applyFrontCue } from '../js/front-cue.js';
 import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq, saveEq } from '../js/eq.js';
 import { TurnGuide, installTurnGuideCss } from '../js/turn-guide.js';
+import { setCamPreview } from '../js/cam-preview.js';
 
 const LAB_BASE = new URL('../', import.meta.url);
 const HERE = new URL('./', import.meta.url);
@@ -829,6 +830,7 @@ function initUi() {
     if (tracker) {
       tracker.stop();
       tracker = null;
+      setCamPreview($('cam'), false);
       if (guide) guide.hide();
       S.headSource = 'manual';
       S.head = { yaw: Number(yaw.value) * DEG, pitch: 0, roll: 0 };
@@ -857,6 +859,7 @@ function initUi() {
       $('btnTrack').textContent = '📷 カメラを止める';
       $('btnCalib').disabled = false;
       await tracker.start();
+      setCamPreview($('cam'), true);
       if (!guide) {
         installTurnGuideCss();
         guide = new TurnGuide($('turnGuideHost'));
@@ -865,6 +868,7 @@ function initUi() {
     } catch (err) {
       console.error(err);
       tracker = null;
+      setCamPreview($('cam'), false);
       S.headSource = 'manual';
       yaw.disabled = false;
       $('btnTrack').textContent = '📷 カメラで頭の向きを追う';

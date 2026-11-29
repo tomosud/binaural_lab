@@ -413,6 +413,7 @@ const SpatialView = () => {
       if (trackerRef.current) trackerRef.current.stop();
       trackerRef.current = null;
       if (guideRef.current) guideRef.current.hide();
+      if (videoRef.current) videoRef.current.classList.remove("cam-float");
       setTracking({ on: false, status: "" });
       setHead({ yaw: 0, pitch: 0, roll: 0 }, "manual");
       return;
@@ -432,6 +433,10 @@ const SpatialView = () => {
       trackerRef.current = tracker;
       setTracking({ on: true, status: "準備中…" });
       await tracker.start();
+      // カメラの映像を右下に小さく出す
+      import(/* webpackIgnore: true */ new URL("js/cam-preview.js", LAB_BASE).href)
+        .then(m => m.setCamPreview(videoRef.current, true))
+        .catch(err => console.error(err));
       // 首振りの案内（頭を左右に大きく振ると、正面・真後ろの音が頭の外に出やすくなる）
       if (!guideRef.current && guideHostRef.current) {
         const tg = await import(

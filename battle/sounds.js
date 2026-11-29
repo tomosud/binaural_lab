@@ -50,26 +50,56 @@ function toBuffer(ctx, x, peak = 0.9) {
 
 // 砲弾の飛来音（風切りの笛のような音）。音源自身の音で、ドップラーは空間化側で付く。
 // 長さ dur 秒。最後は着弾で切れる（終わりの 5 ms だけフェード）
-export function whistle(ctx, dur) {
+//
+// 4 つの層を重ねる（実際の砲弾の飛翔音は「笛」より「空気を裂く音」が主）
+//   裂く音   広い帯域のノイズ（中心 700 Hz と 2.2 kHz の 2 帯域）を、弾の回転・乱流の速いゆらぎ（20〜45 Hz の
+//            ランダムな振幅変化）で揺らす → 「ゴォーッ」「バリバリ」という手ざわり
+//   笛       弱い音程成分（基音と、少しずれた倍音）。音程はゆっくり揺れる
+//   うなり   80〜200 Hz の低い成分（重さ）
+//   息       4 kHz より上の弱いノイズ
+// 空気吸収（遠いほど高域が落ちる）とドップラー（近づくと高く、遠ざかると低く）は空間化の処理側で付く。
+export function whistle(ctx, dur, { tone = rnd(0.25, 0.5) } = {}) {
   const fs = ctx.sampleRate;
   const n = Math.round(dur * fs);
-  const f0 = rnd(1100, 1600);
-  const glide = rnd(0.82, 0.92); // 弾自身の音もわずかに下がる
-  const flutter = rnd(9, 15); // 弾の揺れによるうなり
   const out = new Float32Array(n);
+
+  // 乱流のゆらぎ（20〜45 Hz 付近の帯域ノイズを整流して包絡に）
+  const tumbleHz = rnd(20, 45);
+  const tumble = bpSvf(noise(n), () => tumbleHz, 1.5, fs);
+  let tm = 0;
+  for (let i = 0; i < n; i++) tm = Math.max(tm, Math.abs(tumble[i]));
+  // 遅いゆらぎ（0.5〜2 Hz、音量と音色がゆっくり変わる）
+  const slow = lp1(lp1(noise(n), 1.5, fs), 1.5, fs);
+  let sm = 0;
+  for (let i = 0; i < n; i++) sm = Math.max(sm, Math.abs(slow[i]));
+
   const nz = noise(n);
-  const fcAt = (t) => f0 * Math.pow(glide, t / dur);
-  const band = bpSvf(nz, fcAt, 14, fs);
-  let ph = 0, ph2 = 0;
+  const fa = rnd(550, 850), fb = rnd(1800, 2600);
+  const rushA = bpSvf(nz, () => fa, 0.9, fs);
+  const rushB = bpSvf(noise(n), () => fb, 1.3, fs);
+  const low = lp1(lp1(noise(n), 160, fs), 200, fs);
+  const hissRaw = noise(n);
+  const hissLp = lp1(hissRaw, 4000, fs);
+
+  const f0 = rnd(700, 1050);
+  let ph1 = 0, ph2 = 0, ph3 = 0;
   for (let i = 0; i < n; i++) {
     const t = i / fs;
-    const f = fcAt(t);
-    ph += (2 * Math.PI * f) / fs;
-    ph2 += (2 * Math.PI * 2.02 * f) / fs;
-    const am = 1 + 0.25 * Math.sin(2 * Math.PI * flutter * t);
-    const fadeIn = Math.min(1, t / 0.25);
+    const s = slow[i] / (sm || 1); // −1..1
+    const wob = 1 + 0.02 * s; // 音程のゆっくりした揺れ ±2 %
+    ph1 += (2 * Math.PI * f0 * wob) / fs;
+    ph2 += (2 * Math.PI * f0 * 1.51 * wob) / fs;
+    ph3 += (2 * Math.PI * f0 * 2.07 * wob) / fs;
+    const tum = Math.abs(tumble[i]) / (tm || 1); // 0..1
+    const rip = 0.55 + 0.9 * tum; // 裂くような振幅のゆらぎ
+    const bright = 0.75 + 0.25 * s;
+    const fadeIn = Math.min(1, t / 0.15);
     const fadeOut = Math.min(1, (dur - t) / 0.005);
-    out[i] = (0.55 * Math.sin(ph) + 0.12 * Math.sin(ph2) + 3.0 * band[i]) * am * fadeIn * fadeOut;
+    const rush = (5.5 * rushA[i] + 3.5 * bright * rushB[i]) * rip;
+    const toneSig = tone * (0.6 * Math.sin(ph1) + 0.2 * Math.sin(ph2) + 0.12 * Math.sin(ph3)) * (0.85 + 0.15 * tum);
+    const lowSig = 9 * low[i] * (0.7 + 0.3 * tum);
+    const hiss = 0.25 * (hissRaw[i] - hissLp[i]) * rip;
+    out[i] = (rush + toneSig + lowSig + hiss) * (0.85 + 0.15 * s) * fadeIn * fadeOut;
   }
   return toBuffer(ctx, out, 0.5);
 }
