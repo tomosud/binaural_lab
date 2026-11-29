@@ -28,3 +28,7 @@ binaural_lab での改変:
   - src/components/instrumentColumn: 楽器名の下に色の帯（鳴ると光る）
   - src/lab/StatusBar.js, Badges.js, guide.js, prefs.js（追加）: 状態バー（モード・ボタンの役割・次にやること・注意）と手順の番号
   - src/layouts/app/index.js: ヘッダーに StatusBar、パネルに Badges を重ねる
+  - src/lab/Tutorial.js（追加）, static/lab/example.json（tutorial/io808-full-example.json の複製）: 画面内チュートリアル（全 9 章）
+  - src/reducers/index.js: LAB_CLEAR_PATTERN（チュートリアルの練習用にパターンを空にする）を追加
+  - src/components/stepButton: data-lab="step"（チュートリアルの枠の位置合わせ用）
+  - src/layouts/app/index.js: フッターの Tutorial リンク（本家の /tutorial）をチュートリアルを開くボタンに

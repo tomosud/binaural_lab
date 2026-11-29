@@ -15,14 +15,20 @@ const POS = {
   steps: [1205, 716]
 };
 
+// つまみの周りは文字が詰まっているので、番号だけにする（説明は状態バーとツールチップ）
+const NO_LABEL = new Set(["mode", "instrument"]);
+
 const Badges = () => {
   const state = useSelector(s => s);
   const [on, setOn] = React.useState(getBadgePref());
   React.useEffect(() => subscribeBadgePref(setOn), []);
-  if (!on) return null;
+  // チュートリアルが位置の基準に使う目印（番号を消していても置く）
+  const anchor = <div data-lab="panel-anchor" style={{ position: "absolute", left: 0, top: 0, width: 1, height: 1 }} />;
+  if (!on) return anchor;
   const g = guideFor(state);
   return (
     <div className="lab-badges">
+      {anchor}
       {BADGES.map(b => {
         const active = g.active.includes(b.key);
         if (b.key === "clear" && !active) return null; // CLEAR は必要なときだけ
@@ -35,7 +41,7 @@ const Badges = () => {
             title={`${b.n}. ${b.label} — ${b.tip}`}
           >
             {b.n}
-            {active && <span className="lab-badge-label">{b.label}</span>}
+            {active && !NO_LABEL.has(b.key) && <span className="lab-badge-label">{b.label}</span>}
           </div>
         );
       })}

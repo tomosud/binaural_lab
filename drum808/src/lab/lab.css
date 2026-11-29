@@ -448,3 +448,154 @@ button.lab-status-chip {
     box-shadow: 0 0 0 8px rgba(255, 90, 0, 0);
   }
 }
+
+.lab-status-tut {
+  margin-left: auto;
+  border-color: #ff5a00;
+  color: #ffb35c;
+}
+
+.lab-footer-tutorial {
+  background: none;
+  border: 0;
+  color: #9b9fa0;
+  font: bold 15px Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* ---- チュートリアル ---- */
+.lab-tut-ring {
+  position: fixed;
+  z-index: 900;
+  border: 3px solid #ffb35c;
+  border-radius: 8px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42), 0 0 18px #ff5a00;
+  pointer-events: none;
+  transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s;
+}
+
+.lab-tut {
+  position: fixed;
+  z-index: 1000;
+  right: 20px;
+  bottom: 20px;
+  width: 400px;
+  background: #1c1e20;
+  border: 2px solid #ff5a00;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  color: #e9e8e7;
+  font-family: Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  padding: 12px 14px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.lab-tut.left {
+  right: auto;
+  left: 20px;
+}
+
+.lab-tut-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lab-tut-title {
+  background: none;
+  border: 0;
+  color: #ff5a00;
+  font: bold 16px inherit;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  flex: 1;
+}
+
+.lab-tut-close {
+  background: none;
+  border: 0;
+  color: #9b9fa0;
+  font-size: 20px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.lab-tut-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0;
+  border-top: 1px solid #3a3d40;
+  border-bottom: 1px solid #3a3d40;
+}
+
+.lab-tut-menu button {
+  background: none;
+  border: 0;
+  color: #e9e8e7;
+  text-align: left;
+  padding: 4px 2px;
+  font: 13px inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.lab-tut-menu button.on,
+.lab-tut-menu button:hover {
+  color: #ff5a00;
+}
+
+.lab-tut-text {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 8px 0 10px;
+}
+
+.lab-tut-text p {
+  margin: 0 0 4px;
+}
+
+.lab-tut-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lab-tut-foot .lab-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lab-tut-wait {
+  flex: 1;
+  font-size: 12px;
+  color: #9b9fa0;
+}
+
+.lab-tut-wait.ok {
+  color: #7be07b;
+  font-weight: bold;
+}
+
+.lab-tut-invite {
+  position: fixed;
+  z-index: 1000;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #1c1e20;
+  border: 2px solid #ff5a00;
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: #e9e8e7;
+  font: 14px Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}

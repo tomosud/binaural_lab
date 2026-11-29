@@ -7,6 +7,7 @@ import { MODE_FIRST_PART, MODE_SECOND_PART, MODE_MANUAL_PLAY } from "store-const
 import { guideFor, MODE_INFO } from "lab/guide";
 import { INSTRUMENT_BY_ID } from "lab/instruments";
 import { getBadgePref, setBadgePref, subscribeBadgePref } from "lab/prefs";
+import { openTutorial } from "lab/Tutorial";
 
 const isPart = m => m === MODE_FIRST_PART || m === MODE_SECOND_PART;
 
@@ -65,7 +66,10 @@ const StatusBar = () => {
           </span>
         )}
         {g.patternLabel && <span className="lab-status-chip">{g.patternLabel}</span>}
-        <label className="lab-status-chip lab-status-toggle" title="つまみやボタンに手順の番号を表示">
+        <button className="lab-status-chip lab-status-tut" onClick={() => openTutorial()}>
+          ? チュートリアル
+        </button>
+        <label className="lab-status-chip" title="つまみやボタンに手順の番号を表示">
           <input type="checkbox" checked={badges} onChange={e => setBadgePref(e.target.checked)} />
           手順の番号
         </label>

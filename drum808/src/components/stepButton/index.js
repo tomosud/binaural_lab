@@ -117,6 +117,7 @@ const StepButton = props => {
         onDragExit={handleDragExit}
         onDrop={handleDrop}
         style={{ position: "relative" }}
+        data-lab="step"
       >
         <Button
           xstyle={[styles.button, toneStyles[tone], xstyle]}
@@ -130,7 +131,7 @@ const StepButton = props => {
   }
 
   return (
-    <div {...stylex.props(styles.dragWrapper)} style={{ position: "relative" }}>
+    <div {...stylex.props(styles.dragWrapper)} style={{ position: "relative" }} data-lab="step">
       <Button
         xstyle={[styles.button, toneStyles[tone], xstyle]}
         onClick={onClick}

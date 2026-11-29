@@ -128,6 +128,19 @@ export default function(state, { type, payload }) {
       return stepClickReducer(state, payload);
     }
 
+    // binaural_lab: チュートリアルの練習用に、パターンを空にする（payload = パターン番号）。
+    // 1st PART は 16 ステップ、2nd PART は長さ 0（本体の PATTERN CLEAR と同じ状態）
+    case "LAB_CLEAR_PATTERN": {
+      const prefix = `PATTERN_${payload}-`;
+      return produce(state, draft => {
+        for (const k of Object.keys(state.steps)) {
+          if (k.startsWith(prefix) && state.steps[k]) draft.steps[k] = false;
+        }
+        draft.patternLengths[patternLengthKey(payload, FIRST_PART)] = 16;
+        draft.patternLengths[patternLengthKey(payload, SECOND_PART)] = 0;
+      });
+    }
+
     // binaural_lab: 全楽器の一覧から、任意の楽器・ステップを直接切り替える（payload = stepKey）
     case "LAB_TOGGLE_STEP": {
       return produce(state, draft => {

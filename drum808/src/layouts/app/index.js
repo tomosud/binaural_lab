@@ -15,6 +15,7 @@ import BottomSection from "layouts/bottomSection";
 import LabDock from "lab/LabDock";
 import StatusBar from "lab/StatusBar";
 import Badges from "lab/Badges";
+import Tutorial, { openTutorial } from "lab/Tutorial";
 
 // Components
 import Octicon from "react-octicon";
@@ -219,18 +220,13 @@ const AppLayout = React.memo(
           </div>
           <div {...stylex.props(styles.footerWrapper)}>
             <div>
-              <a
-                {...stylex.props(
-                  themeStyles.labelBase,
-                  themeStyles.labelGreyLarge,
-                  themeStyles.autoCursor
-                )}
-                href="/tutorial"
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                className="lab-footer-tutorial"
+                onClick={() => openTutorial()}
+                title="画面の中で操作しながら覚えるチュートリアル"
               >
-                Tutorial
-              </a>
+                チュートリアル
+              </button>
             </div>
             <div
               {...stylex.props(
@@ -266,6 +262,7 @@ const AppLayout = React.memo(
           <Badges />
         </div>
         <LabDock />
+        <Tutorial />
       </div>
     );
   },
