@@ -45,6 +45,11 @@ export function getLabOutput(audioCtx) {
 
   const master = audioCtx.createGain();
   master.gain.value = 0;
+  // イヤホン EQ の差し込み口（EQ を読み込むまでは素通し）
+  const eqIn = audioCtx.createGain();
+  const eqOut = audioCtx.createGain();
+  master.connect(eqIn);
+  eqIn.connect(eqOut);
   sum.connect(dry);
   dry.connect(master);
   wet.connect(master);
@@ -56,6 +61,9 @@ export function getLabOutput(audioCtx) {
     dry,
     wet,
     master,
+    eqIn,
+    eqOut,
+    eq: null,
     limiter: null,
     stats: null,
     listeners: new Set(),
@@ -81,7 +89,7 @@ export function getLabOutput(audioCtx) {
       limiter.port.onmessage = e => {
         out.stats = e.data;
       };
-      master.connect(limiter);
+      eqOut.connect(limiter);
       limiter.connect(audioCtx.destination);
       out.limiter = limiter;
     })
@@ -90,6 +98,8 @@ export function getLabOutput(audioCtx) {
       console.error("safety limiter failed to load; output stays muted", err);
       throw err;
     });
+
+  initEq(out).catch(err => console.error("earphone EQ failed to load; playing without it", err));
 
   out.spatialReady = initSpatial(out).catch(err => {
     console.error("spatializer failed; staying with the plain (centered) sound", err);
@@ -101,6 +111,31 @@ export function getLabOutput(audioCtx) {
   // 動作確認と今後の可視化用
   window.__lab = out;
   return out;
+}
+
+// イヤホン EQ（binaural_lab 本体の js/eq.js。選んだプリセットはトップページ・Walker と共有）
+let eqModule = null;
+async function initEq(out) {
+  eqModule = await import(
+    /* webpackIgnore: true */ new URL("js/eq.js", LAB_BASE).href
+  );
+  const eq = new eqModule.EqChain(out.ctx);
+  out.eqIn.disconnect();
+  out.eqIn.connect(eq.input);
+  eq.output.connect(out.eqOut);
+  out.eq = eq;
+  applyLabEq(out, eqModule.getSavedEq());
+}
+
+export function applyLabEq(out, key) {
+  if (!out || !out.eq || !eqModule) return;
+  const preset = key && key !== "example" ? eqModule.EQ_PRESETS[key] : null;
+  if (!preset || key === "flat") {
+    out.eq.enable(false);
+    return;
+  }
+  out.eq.setProfile(eqModule.parseParametricEq(preset.text));
+  out.eq.enable(true);
 }
 
 async function initSpatial(out) {

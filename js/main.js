@@ -2,7 +2,7 @@
 import { readSofa, prepareHrtf } from './hrtf.js';
 import { cacheGet, cachePut, cacheKey } from './hrtf-cache.js';
 import { makeStimulus, decodeFileToMono, STIMULI } from './signals.js';
-import { EqChain, EQ_PRESETS, parseParametricEq } from './eq.js';
+import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq, saveEq } from './eq.js';
 import { TopView } from './view.js';
 import { HeadTracker, median } from './headtracker.js';
 import { ListeningTest, EXT_LABELS } from './listening-test.js';
@@ -463,9 +463,13 @@ function setupUi() {
   });
 
   for (const [k, v] of Object.entries(EQ_PRESETS)) $('eqPreset').add(new Option(v.label, k));
-  $('eqText').value = EQ_PRESETS.example.text;
+  // 808・Walker で選んだ EQ も引き継ぐ（同じオリジンの localStorage で共有）
+  const savedEq = getSavedEq() || 'example';
+  $('eqPreset').value = savedEq;
+  $('eqText').value = EQ_PRESETS[savedEq].text;
   $('eqPreset').addEventListener('change', (e) => {
     $('eqText').value = EQ_PRESETS[e.target.value].text;
+    saveEq(e.target.value);
     applyEq();
   });
   $('eqApply').addEventListener('click', applyEq);

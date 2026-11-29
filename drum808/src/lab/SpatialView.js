@@ -24,7 +24,7 @@ import {
   stepOrbits,
   toPolar
 } from "lab/spatialState";
-import { currentLabOutput, onTrigger } from "lab/output";
+import { currentLabOutput, onTrigger, applyLabEq } from "lab/output";
 
 const ROOM = { W: 10, D: 9, lx: 5, ly: 4.5 }; // worklet の既定の部屋と同じ
 const SCALES = [
@@ -246,6 +246,26 @@ const SpatialView = () => {
   const trackerRef = React.useRef(null);
   const guideHostRef = React.useRef(null);
   const guideRef = React.useRef(null);
+
+  // イヤホン EQ（binaural_lab 本体の js/eq.js のプリセット。選択はトップページ・Walker と共有）
+  const [eqList, setEqList] = React.useState([]);
+  const [eqKey, setEqKey] = React.useState("flat");
+  const eqModRef = React.useRef(null);
+  React.useEffect(() => {
+    import(/* webpackIgnore: true */ new URL("js/eq.js", LAB_BASE).href)
+      .then(mod => {
+        eqModRef.current = mod;
+        setEqList(Object.entries(mod.EQ_PRESETS).filter(([k]) => k !== "example"));
+        const saved = mod.getSavedEq();
+        setEqKey(saved && saved !== "example" ? saved : "flat");
+      })
+      .catch(err => console.error(err));
+  }, []);
+  const changeEq = key => {
+    setEqKey(key);
+    if (eqModRef.current) eqModRef.current.saveEq(key);
+    applyLabEq(currentLabOutput(), key);
+  };
   const live = React.useRef({ ripples: [], levels: {}, hover: null, drag: null, viewR, names });
   live.current.viewR = viewR;
   live.current.names = names;
@@ -590,6 +610,20 @@ const SpatialView = () => {
             </div>
             <div ref={guideHostRef} />
             <video ref={videoRef} className="lab-video" playsInline muted />
+          </div>
+
+          <div className="lab-section">
+            <div className="lab-section-title">イヤホン EQ</div>
+            <select className="lab-select" value={eqKey} onChange={e => changeEq(e.target.value)}>
+              {eqList.map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+            <div className="lab-hint">
+              イヤホンの音の癖を、同梱の HRTF に合う特性（拡散音場）へ直します。耳介の手がかりがある高い音が正しく届くと、前後や上下がわかりやすくなります。選んだ EQ はトップページと Walker でも使われます。
+            </div>
           </div>
         </div>
       </div>

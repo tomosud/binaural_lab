@@ -599,3 +599,12 @@ button.lab-status-chip {
   font: 14px Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
+
+/* イヤホン EQ の選択 */
+.lab-select {
+  width: 100%;
+  font: inherit;
+  padding: 4px 6px;
+  margin: 2px 0 4px;
+  border-radius: 6px;
+}

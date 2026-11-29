@@ -71,6 +71,7 @@
 
     <h2>音</h2>
     <label class="field">声の音量 <input id="voiceDb" type="range" min="-24" max="6" step="1" value="0"> <output id="voiceDbOut"></output></label>
+    <label class="field">イヤホン EQ <select id="eqPreset" style="grid-column: span 2; min-width: 0"></select></label>
     <label class="field">足音の音量 <input id="stepDb" type="range" min="-24" max="6" step="1" value="-2"> <output id="stepDbOut"></output></label>
     <label class="check"><input id="spatial" type="checkbox" checked> 立体音響（オフにすると左右に振るだけの音になります。聴き比べ用）</label>
     <label class="check" title="正面ほど深く 7 kHz を下げ（正面の音が上に聞こえるのを抑える）、10〜80 ms に左右で独立な細かい反射を足します（正面の音を頭の外へ）"><input id="frontFix" type="checkbox" checked> 前方の補正（7 kHz ノッチ＋拡散初期反射）</label>

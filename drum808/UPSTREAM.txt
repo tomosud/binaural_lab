@@ -34,3 +34,4 @@ binaural_lab での改変:
   - src/layouts/app/index.js: フッターの Tutorial リンク（本家の /tutorial）をチュートリアルを開くボタンに
   - src/lab/output.js: 前方の補正（../js/front-cue.js の 7 kHz ノッチ）を HRTF に掛けてから空間化へ送る
   - src/lab/SpatialView.js: 頭部追跡を始めたら首振りの案内（../js/turn-guide.js）を出す
+  - src/lab/output.js, SpatialView.js, lab.css: イヤホン EQ（../js/eq.js）を master と安全リミッターの間に入れ、選択欄を追加

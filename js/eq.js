@@ -16,7 +16,57 @@ export const EQ_PRESETS = {
     ].join('\n'),
   },
   flat: { label: 'なし（フラット）', text: 'Preamp: 0 dB' },
+  // Sony WF-1000XM4 → 拡散音場（GRAS KEMAR）。同梱の SADIE II は拡散音場で等化されているので、これが筋の合う目標。
+  // 測定: oratory1990（AutoEq の measurements/oratory1990/data/in-ear/Sony WF-1000XM4.csv）、
+  // 目標: AutoEq の targets/Diffuse field GRAS KEMAR.csv。tools/fit-eq.py で作成（8 kHz 以上の補正は ±6 dB まで）。
+  // この機種は拡散音場に比べて 6〜12 kHz が 6〜14 dB 低く（耳介の手がかりの帯域）、低音が 7〜11 dB 多い。
+  wf1000xm4: {
+    label: 'Sony WF-1000XM4 → 拡散音場（定位用・推奨）',
+    text: [
+      'Preamp: -7.6 dB',
+      'Filter 1: ON LSC Fc 104 Hz Gain -10.8 dB Q 0.70',
+      'Filter 2: ON PK Fc 106 Hz Gain -0.9 dB Q 0.90',
+      'Filter 3: ON PK Fc 170 Hz Gain -4.4 dB Q 0.80',
+      'Filter 4: ON PK Fc 347 Hz Gain -2.9 dB Q 0.70',
+      'Filter 5: ON PK Fc 1935 Hz Gain 2.6 dB Q 2.26',
+      'Filter 6: ON PK Fc 2905 Hz Gain 3.6 dB Q 1.36',
+      'Filter 7: ON PK Fc 6746 Hz Gain 5.6 dB Q 1.09',
+      'Filter 8: ON PK Fc 16000 Hz Gain -6.0 dB Q 1.98',
+      'Filter 9: ON HSC Fc 9606 Hz Gain 7.1 dB Q 0.70',
+    ].join('\n'),
+  },
+  wf1000xm4Bass: {
+    label: 'Sony WF-1000XM4 → 拡散音場（低音はそのまま）',
+    text: [
+      'Preamp: -7.7 dB',
+      'Filter 1: ON LSC Fc 126 Hz Gain -2.0 dB Q 0.70',
+      'Filter 2: ON PK Fc 189 Hz Gain -1.2 dB Q 0.96',
+      'Filter 3: ON PK Fc 507 Hz Gain -2.0 dB Q 0.61',
+      'Filter 4: ON PK Fc 1883 Hz Gain 2.0 dB Q 2.55',
+      'Filter 5: ON PK Fc 2765 Hz Gain 3.9 dB Q 1.15',
+      'Filter 6: ON PK Fc 7122 Hz Gain 6.2 dB Q 1.01',
+      'Filter 7: ON PK Fc 12682 Hz Gain 2.0 dB Q 1.93',
+      'Filter 8: ON PK Fc 16000 Hz Gain -5.4 dB Q 1.30',
+      'Filter 9: ON HSC Fc 10975 Hz Gain 6.5 dB Q 0.70',
+    ].join('\n'),
+  },
 };
+
+// 選んだ EQ はページをまたいで共有する（トップ・808・Walker は同じオリジン）
+const EQ_KEY = 'binaural-lab-eq';
+export function getSavedEq() {
+  try {
+    const k = localStorage.getItem(EQ_KEY);
+    return k && EQ_PRESETS[k] ? k : null;
+  } catch {
+    return null;
+  }
+}
+export function saveEq(key) {
+  try {
+    localStorage.setItem(EQ_KEY, key);
+  } catch {}
+}
 
 export function parseParametricEq(text) {
   const filters = [];

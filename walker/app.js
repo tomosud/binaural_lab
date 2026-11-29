@@ -11,6 +11,7 @@
 import { SURFACES, loadRecorded, synthSurface } from './footsteps.js';
 import { initTts, synthesize, positionLine, chatLine, directionWord } from './speech.js';
 import { applyFrontCue } from '../js/front-cue.js';
+import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq, saveEq } from '../js/eq.js';
 import { TurnGuide, installTurnGuideCss } from '../js/turn-guide.js';
 
 const LAB_BASE = new URL('../', import.meta.url);
@@ -118,7 +119,11 @@ async function startAudio() {
   const limiter = new AudioWorkletNode(ctx, 'lab-safety-limiter', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
   });
-  a.master.connect(limiter).connect(ctx.destination);
+  // イヤホン EQ（トップページ・808 と共通の選択）→ 安全リミッター
+  a.eq = new EqChain(ctx);
+  a.master.connect(a.eq.input);
+  a.eq.output.connect(limiter).connect(ctx.destination);
+  applyEq(a);
 
   await ctx.audioWorklet.addModule(new URL('worklet/multi-binaural-processor.js', LAB_BASE).href);
   const node = new AudioWorkletNode(ctx, 'multi-binaural-processor', {
@@ -155,6 +160,13 @@ function sendHrtf() {
   if (!audio || !audio.hrtfRaw) return;
   const data = S.frontFix ? applyFrontCue(audio.hrtfRaw) : audio.hrtfRaw;
   audio.node.port.postMessage({ type: 'hrtf', data });
+}
+
+function applyEq(a = audio) {
+  if (!a || !a.eq) return;
+  const key = $('eqPreset').value;
+  a.eq.setProfile(parseParametricEq(EQ_PRESETS[key].text));
+  a.eq.enable(key !== 'flat');
 }
 
 function sendEnv() {
@@ -788,6 +800,15 @@ function initUi() {
     });
   }
   onSurface();
+
+  // イヤホン EQ（選択はトップページ・808 と共有）
+  const eqSel = $('eqPreset');
+  for (const [k, v] of Object.entries(EQ_PRESETS)) if (k !== 'example') eqSel.add(new Option(v.label, k));
+  eqSel.value = getSavedEq() && getSavedEq() !== 'example' ? getSavedEq() : 'flat';
+  eqSel.addEventListener('change', () => {
+    saveEq(eqSel.value);
+    applyEq();
+  });
 
   // 頭の向き
   const yaw = $('yaw');
