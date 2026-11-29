@@ -28,6 +28,7 @@ const DOOR = { x: B.x1 - 0.35, y: B.y0 + 0.05, z: -0.2 }; // 前の右の角
 const DOOR_IN = { x: B.x1 - 0.6, y: B.y0 + 0.5 }; // ドアを入ったところ
 const V = { voice: 3, footL: 4, footR: 5, clap: 6, door: 7 };
 const N_SRC = 8;
+const MOSQ_GAIN = 0.004; // 空間化側の音量（1 m で 1/r の前の値）
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -188,8 +189,8 @@ function spawnMosquito(k, announce = true) {
   osc.connect(amp).connect(out).connect(A.inputs[k]);
   osc.start();
   lfo.start();
-  // 蚊は小さい音源: 1 m で −45 dBFS くらい、耳元では近距離の計算で大きくなる
-  place(k, p, { x: 0, y: 0, z: 0 }, 0.012);
+  // 蚊は小さい音源: 1 m 先ではほとんど聞こえず（約 −50 dB）、耳から 1〜2 cm では近距離の計算で大きくなる
+  place(k, p, { x: 0, y: 0, z: 0 }, MOSQ_GAIN);
   const m = { k, alive: true, mode: 'wander', p, v: { x: 0, y: 0, z: 0 }, target: randomRoomPoint(), until: performance.now() + rnd(2000, 5000), side: 1, baseF, osc, lfo, amp, out, trail: [], nextEar: performance.now() + rnd(4000, 12000) };
   amp.gain.setTargetAtTime(1, ctx.currentTime, 0.05);
   mosq[k] = m;
@@ -216,6 +217,7 @@ function setMode(m, mode, now) {
     m.until = now + 6000;
   } else if (mode === 'hover') {
     m.until = now + rnd(1500, 3800);
+    m.hoverOut = rnd(0.008, 0.022); // 耳から 1〜2.5 cm
     if (!pendingEar && tsu.present) pendingEar = { m, side: m.side };
   } else if (mode === 'flee' || mode === 'wander') {
     m.target = randomRoomPoint();
@@ -257,8 +259,8 @@ function stepMosquito(m, dt, now) {
   // 目標
   let target = m.target, speed = 0.7;
   if (m.mode === 'approach' || m.mode === 'hover') {
-    const e = earPoint(m.side, m.mode === 'hover' ? rnd(0.025, 0.06) : 0.05);
-    const wob = m.mode === 'hover' ? 0.025 : 0.01;
+    const e = earPoint(m.side, m.mode === 'hover' ? m.hoverOut : 0.03);
+    const wob = m.mode === 'hover' ? 0.012 : 0.01;
     target = { x: e.x + Math.sin(now / 230 + m.k) * wob, y: e.y + Math.cos(now / 170) * wob, z: e.z + Math.sin(now / 310) * wob };
     speed = m.mode === 'hover' ? 0.25 : 0.6;
     if (m.mode === 'approach' && Math.hypot(m.p.x - e.x, m.p.y - e.y, m.p.z - e.z) < 0.05) setMode(m, 'hover', now);
@@ -276,8 +278,9 @@ function stepMosquito(m, dt, now) {
     const dx = target.x - m.p.x, dy = target.y - m.p.y, dz = target.z - m.p.z;
     const d = Math.max(1e-4, Math.hypot(dx, dy, dz));
     const s = Math.min(speed, d * 3);
-    const k = 4;
-    const jit = m.mode === 'hover' ? 2.5 : 5;
+    // 耳元では強く目標に戻り、ふらつきは小さく（耳から 1〜4 cm をうろうろする）
+    const k = m.mode === 'hover' ? 9 : 4;
+    const jit = m.mode === 'hover' ? 1.0 : 5;
     m.v.x += ((dx / d) * s - m.v.x) * k * dt + (Math.random() - 0.5) * jit * dt * 2;
     m.v.y += ((dy / d) * s - m.v.y) * k * dt + (Math.random() - 0.5) * jit * dt * 2;
     m.v.z += ((dz / d) * s - m.v.z) * k * dt + (Math.random() - 0.5) * jit * dt * 2;
@@ -300,15 +303,24 @@ function stepMosquito(m, dt, now) {
   m.p.z = clamp(m.p.z + m.v.z * dt, B.z0 + 0.05, B.z1 - 0.01);
   // 頭の中には入らない
   const r = Math.hypot(m.p.x, m.p.y, m.p.z);
-  if (r < HEAD_R + 0.02) {
-    const k = (HEAD_R + 0.02) / Math.max(r, 1e-4);
+  if (r < HEAD_R + 0.012) {
+    const k = (HEAD_R + 0.012) / Math.max(r, 1e-4);
     m.p.x *= k; m.p.y *= k; m.p.z *= k;
   }
   // 羽音の高さ: 加速すると少し上がる
   const acc = Math.hypot(m.v.x - old.x, m.v.y - old.y, m.v.z - old.z) / Math.max(dt, 1e-3);
   if (!m.sitting) {
-    const f = m.baseF * (1 + 0.05 * clamp(acc / 8, 0, 1)) * (repellent && now > repellent ? 0.93 : 1);
-    m.osc.frequency.setTargetAtTime(f, t, 0.04);
+    // 音の高さのふらつき（ゆっくりしたランダムな揺れ ±6 % + 加速での上がり）
+    m.fw = clamp((m.fw || 0) * (1 - 0.8 * dt) + (Math.random() - 0.5) * 3 * dt, -1, 1);
+    const f = m.baseF * (1 + 0.06 * m.fw + 0.05 * clamp(acc / 8, 0, 1)) * (repellent && now > repellent ? 0.93 : 1);
+    m.osc.frequency.setTargetAtTime(f, t, 0.03);
+    // 向きで大きさが変わる（羽音は向きによって強さが違う）+ 細かいゆらぎ → 「ぷ〜ん、ぷぃ〜ん」
+    const r0 = Math.max(1e-3, Math.hypot(m.p.x, m.p.y, m.p.z));
+    const sp0 = Math.max(1e-3, Math.hypot(m.v.x, m.v.y, m.v.z));
+    const cosA = -(m.p.x * m.v.x + m.p.y * m.v.y + m.p.z * m.v.z) / (r0 * sp0);
+    m.aw = clamp((m.aw || 0) * (1 - 2 * dt) + (Math.random() - 0.5) * 6 * dt, -1, 1);
+    const amp = clamp(0.55 + 0.3 * cosA + 0.15 * m.aw, 0.2, 1);
+    m.amp.gain.setTargetAtTime(amp, t, 0.04);
   }
   place(m.k, m.p, m.v);
   m.trail.push({ x: m.p.x, y: m.p.y });

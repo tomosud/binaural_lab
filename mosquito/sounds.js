@@ -43,15 +43,16 @@ function toBuffer(ctx, x, peak = 0.9) {
 }
 
 // 蚊の羽音の波形（1 周期ぶん）。羽ばたき（基音 400〜650 Hz）は倍音が多く、鼻にかかった「プーン」になる。
-// 倍音の強さは 1/n^0.75、2〜4 kHz 付近を少し持ち上げる（耳につく帯域）
+// 倍音の強さは 1/n^0.55 で、基音は弱め、2.5〜5 kHz を持ち上げる（耳につく帯域）
 export function buzzWave(ctx) {
   const N = 40;
   const real = new Float32Array(N + 1);
   const imag = new Float32Array(N + 1);
   for (let n = 1; n <= N; n++) {
     const f = n * 520;
-    const formant = 1 + 1.2 * Math.exp(-Math.pow(Math.log2(f / 3000), 2) / 0.5);
-    const a = (Math.pow(n, -0.75) * formant) * (n % 2 === 0 ? 0.8 : 1);
+    // 基音は弱め、2.5〜5 kHz を強く → 低い「ブーン」ではなく、細くて高い「プーン」
+    const formant = 1 + 2.2 * Math.exp(-Math.pow(Math.log2(f / 3600), 2) / 0.6);
+    const a = Math.pow(n, -0.55) * formant * (n === 1 ? 0.45 : n === 2 ? 0.7 : 1) * (n % 2 === 0 ? 0.85 : 1);
     const ph = Math.random() * 2 * Math.PI;
     real[n] = a * Math.cos(ph);
     imag[n] = a * Math.sin(ph);
