@@ -37,3 +37,4 @@ binaural_lab での改変:
   - src/lab/output.js, SpatialView.js, lab.css: イヤホン EQ（../js/eq.js）を master と安全リミッターの間に入れ、選択欄を追加
   - src/lab/samples.js（追加）, StatusBar.js: 状態バーに「サンプル」（6 種類のリズムと io-808 の曲の例をすぐ読み込める）
   - src/lab/LabDock.js, lab.css: ページ全体で文字の選択を始めさせない（入力欄を除く）
+  - src/lab/samples.js, StatusBar.js: サンプルの「全部入り」（パターン 1〜6 にリズム、13〜16 にフィルイン、MANUAL PLAY へ切り替え）

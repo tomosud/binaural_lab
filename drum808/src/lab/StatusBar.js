@@ -8,8 +8,8 @@ import { guideFor, MODE_INFO } from "lab/guide";
 import { INSTRUMENT_BY_ID } from "lab/instruments";
 import { getBadgePref, setBadgePref, subscribeBadgePref } from "lab/prefs";
 import { openTutorial } from "lab/Tutorial";
-import { onStateLoad } from "actionCreators";
-import { SAMPLES, buildSampleState, hasAnySteps } from "lab/samples";
+import { onStateLoad, onModeChange } from "actionCreators";
+import { SAMPLES, FILLS, ALL_SAMPLES_TEMPO, buildSampleState, buildAllSamplesState, hasAnySteps } from "lab/samples";
 
 const isPart = m => m === MODE_FIRST_PART || m === MODE_SECOND_PART;
 
@@ -43,6 +43,15 @@ const StatusBar = () => {
       return;
     }
     let loaded;
+    if (sample.key === "all") {
+      dispatch(onStateLoad(buildAllSamplesState()));
+      dispatch(onModeChange(MODE_MANUAL_PLAY));
+      showToast(
+        "パターン 1〜6 にサンプル、13〜16 にフィルインを入れ、MODE を MANUAL PLAY にしました。START を押し、鳴っている間に 1〜6 のボタンで次のパターンを予約、13〜16 でフィルインを選んで TAP で入れます。",
+        true
+      );
+      return;
+    }
     if (sample.key === "song") {
       const txt = await fetch("static/lab/example.json").then(r => r.text());
       loaded = JSON.parse(txt.replace(/^﻿/, ""));
@@ -112,7 +121,15 @@ const StatusBar = () => {
       </div>
       {showSamples && (
         <div className="lab-status-modes lab-status-samples">
-          {[...SAMPLES, { key: "song", label: "曲の例（io-808 付属・12 パターン＋フィルイン）", desc: "MANUAL PLAY でパターンを切り替えながら鳴らす例", tempo: 111 }].map(s => (
+          {[
+            {
+              key: "all",
+              label: "★ 全部入り（MANUAL PLAY 用）",
+              desc: `パターン 1〜6 に下の 6 つ、フィルイン 1〜4 に「${FILLS.map(f => f.label).join("」「")}」。テンポは共通`,
+              tempo: ALL_SAMPLES_TEMPO
+            },
+            ...SAMPLES.map((s, i) => ({ ...s, label: `${s.label}`, desc: `${s.desc}（全部入りではパターン ${i + 1}）` })),
+            { key: "song", label: "曲の例（io-808 付属・12 パターン＋フィルイン）", desc: "MANUAL PLAY でパターンを切り替えながら鳴らす例", tempo: 111 }].map(s => (
             <button key={s.key} type="button" onClick={() => loadSample(s)}>
               <b>{s.label}</b>
               <span className="lab-muted">（{s.tempo} BPM）{s.desc}</span>

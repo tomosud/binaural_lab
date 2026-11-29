@@ -185,3 +185,94 @@ export function hasAnySteps(steps) {
   for (const k in steps) if (steps[k]) return true;
   return false;
 }
+
+// ---- 全部入り（MANUAL PLAY 用）----
+// パターン 1〜6 に上のサンプルを 1 つずつ、フィルイン 1〜4（パターン 13〜16）にフィルインを入れる。
+// テンポと楽器のつまみ（音色・コンガ/タムなどの切り替え）は全パターン共通なので、
+// コンガ・リムショット・クラップに統一し、タム → コンガ、クラベス → リムショット、マラカス → クローズドハイハットに置き換える。
+const ALL_REMAP = { LT: "LC", MT: "MC", HT: "HC", CL: "RS", MA: "CH" };
+
+export const FILLS = [
+  {
+    label: "スネアのロール",
+    rows: {
+      AC: "x...x...x...xxxx",
+      BD: "x...............",
+      SD: "....x.x.xxxxxxxx"
+    }
+  },
+  {
+    label: "コンガの駆け下り",
+    rows: {
+      AC: "x.......x.......",
+      BD: "x...............",
+      HC: "x.x.x.x.........",
+      MC: "........x.x.....",
+      LC: "............x.x.",
+      CH: "x.x.x.x.x.x.x.x."
+    }
+  },
+  {
+    label: "シンバルとブレイク",
+    rows: {
+      AC: "x...............",
+      CY: "x...............",
+      BD: "x.....x...x.....",
+      CP: "....x.......x...",
+      OH: "..x...x...x...x."
+    }
+  },
+  {
+    label: "クラップの盛り上げ",
+    rows: {
+      AC: "x...x...x...xxxx",
+      BD: "x...x...x...x...",
+      CP: "x.x.x.x.xxxxxxxx"
+    }
+  }
+];
+
+export const ALL_SAMPLES_TEMPO = 118;
+
+export function buildAllSamplesState() {
+  const steps = { ...initialState.steps };
+  for (const k of Object.keys(steps)) steps[k] = false;
+  const put = (pattern, variation, rows) => {
+    for (const [rawName, line] of Object.entries(rows)) {
+      const idx = INDEX[ALL_REMAP[rawName] || rawName];
+      for (let s = 0; s < 16; s++) {
+        const key = stepKey(pattern, idx, FIRST_PART, variation, s);
+        if (line[s] === "x") steps[key] = true; // 置き換えで重なった楽器（マラカス → ハイハット）は OR
+      }
+    }
+  };
+  SAMPLES.forEach((sample, i) => {
+    put(i, A_VARIATION, sample.A);
+    put(i, B_VARIATION, sample.B);
+  });
+  FILLS.forEach((fill, i) => {
+    put(12 + i, A_VARIATION, fill.rows);
+    put(12 + i, B_VARIATION, fill.rows);
+  });
+  const instrumentState = JSON.parse(JSON.stringify(initialState.instrumentState));
+  Object.assign(instrumentState[0], { level: 50 });
+  Object.assign(instrumentState[1], { tone: 35, decay: 60 });
+  Object.assign(instrumentState[2], { tone: 50, snappy: 50 });
+  Object.assign(instrumentState[3], { selector: 0, tuning: 40, level: 65 });
+  Object.assign(instrumentState[4], { selector: 0, tuning: 50, level: 65 });
+  Object.assign(instrumentState[5], { selector: 0, tuning: 65, level: 65 });
+  Object.assign(instrumentState[6], { selector: 1, level: 65 });
+  Object.assign(instrumentState[7], { selector: 1, level: 70 });
+  Object.assign(instrumentState[8], { level: 55 });
+  Object.assign(instrumentState[9], { level: 60 });
+  Object.assign(instrumentState[10], { level: 65, decay: 40 });
+  Object.assign(instrumentState[11], { level: 60 });
+  return {
+    instrumentState,
+    patternLengths: { ...initialState.patternLengths },
+    steps,
+    masterVolume: 85,
+    tempo: ALL_SAMPLES_TEMPO,
+    fineTempo: 0
+  };
+}
