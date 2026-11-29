@@ -1,0 +1,20 @@
+取り込み元: https://github.com/vincentriemer/io-808
+コミット:   e744408089a4a75dfd1a336937ffb930ec9c5e7d（2026-08-18）
+ライセンス: MIT（LICENSE.md）
+
+取り込み時に削除したもの（公開・デザイン用で、ここでは使わない）:
+  808js.sketch, CNAME, deploy-ghpages.sh, vercel.json, .travis.yml
+
+binaural_lab での改変:
+  - src/index.pug: 絶対パス（/main.mjs, /static/...）を相対パスに（サブフォルダや GitHub Pages で動かすため）
+  - static/icons/site.webmanifest, browserconfig.xml: アイコンのパスを相対に
+  - webpack.config.lab.js（追加）: 本番設定の modern だけを使い、出力先を ../808 に
+  - package.json: build:lab スクリプトを追加
+  - src/lab/output.js（追加）: 楽器ごとの出口（バス）と、発音の通知（可視化用）
+  - static/lab/safety-limiter.js（追加）: 出力の安全リミッター（先読み、-1 dBFS、NaN で自動リセット）
+  - src/synth/stepTrigger.js: アクセントの VCA を楽器ごとに作り、各楽器の出口へつなぐ。
+      元の accentVCA の後片付けは disconnect を呼んでおらず、秒とミリ秒が混在していたので直した
+  - src/sequencer.js: 出力を DynamicsCompressor から lab/output.js（MASTER VOLUME → 安全リミッター）に置き換え
+      （元のコンプレッサーは attack 5 ms の間にピークを通し、0 dBFS を超えていた）
+  - src/lab/output.js: 楽器ごとの出口を空間化（../worklet/multi-binaural-processor.js、HRTF は ../hrtf と ../js/hrtf-loader.js）へつなぐ。
+      HRTF の準備ができるまでと「空間化オフ」のときは、元と同じまん中の音（dry）で鳴らす

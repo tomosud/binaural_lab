@@ -11,6 +11,8 @@
 2. 図をクリックかドラッグして音源を動かす（「自動で周回」も使えます）
 3. 左の「要素の切り替え」を 1 つずつオン・オフして聴き比べる
 
+808 のドラムマシン（io-808）は http://127.0.0.1:8090/808/ で開けます（下の「808（io-808）」を参照）。
+
 推奨ブラウザは Chrome / Edge です。頭部追跡にはカメラの許可とネット接続（MediaPipe を CDN から読み込むため）が必要です。
 
 ## 仕組み
@@ -84,11 +86,30 @@
 ```
 index.html / css/ / js/          画面とロジック（ES モジュール）
 worklet/binaural-processor.js    レンダラー本体（AudioWorklet）
+worklet/multi-binaural-processor.js  複数音源版（808 の 11 楽器用。反射は 6 方向の仮想スピーカー、残響は全体で 1 つ）
+js/hrtf-loader.js                HRTF の読み込み（808 ページから使う。キャッシュは本体と共有）
 hrtf/                            HRTF（同梱は SADIE II KU100 の間引き版、README 参照）
 vendor/h5wasm/                   HDF5 リーダー（NIST、LICENSE.txt）
 tools/                           ローカルサーバー、HRTF の取得と間引き
+drum808/                         io-808 のソース（取り込み元と改変点は drum808/UPSTREAM.txt）
+808/                             io-808 のビルド結果（run.bat はこれを配信するだけ）
 research/                        調査レポート
 ```
+
+## 808（io-808）
+
+[io-808](https://github.com/vincentriemer/io-808) を取り込み、音源を楽器ごとに空間へ置く計画で作業中です（いまは Step 2: 11 楽器をそれぞれの位置に置いて空間化した状態。配置の画面はまだ無い）。
+
+- 開く: `run.bat` で起動して http://127.0.0.1:8090/808/
+- ビルドし直す（`drum808/` を変更したときだけ。Node.js が必要）:
+
+  ```
+  cd drum808
+  npx yarn@1.22.22 install --frozen-lockfile
+  npx yarn@1.22.22 run build:lab
+  ```
+
+  結果は `808/` に出力されます（`808/` は git で管理しているので、ビルドしなくても動きます）。
 
 ## サードパーティ
 
@@ -96,6 +117,7 @@ research/                        調査レポート
 |---|---|---|---|
 | SADIE II Database（University of York） | HRTF | Apache-2.0 | 間引き版を同梱（`hrtf/README.md`） |
 | h5wasm 0.10.3（NIST） | SOFA（HDF5）の読み込み | NIST ソフトウェア表示（`vendor/h5wasm/LICENSE.txt`） | 同梱（変更なし） |
+| io-808（Vincent Riemer） | 808 ドラムマシンの音源と画面 | MIT（`drum808/LICENSE.md`） | ソースとビルド結果を同梱（改変あり、`drum808/UPSTREAM.txt`） |
 | MediaPipe Tasks Vision 1.2.3 と face_landmarker モデル（Google） | 頭部追跡 | Apache-2.0 | 同梱しない（実行時に CDN から読み込み） |
 
 ## 既知の制限

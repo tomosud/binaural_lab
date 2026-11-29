@@ -2,3 +2,8 @@
 hrtf/SADIE_II_*_48k.sofa
 node_modules/
 .claude/settings.local.json
+
+# io-808 のビルド用（node_modules は管理しない。ビルド結果は 808/ に置いて管理する）
+drum808/node_modules/
+drum808/out/
+drum808/dist/

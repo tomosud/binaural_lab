@@ -7,6 +7,7 @@ $mime = @{
   '.css' = 'text/css; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.svg' = 'image/svg+xml'
   '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.ico' = 'image/x-icon'; '.wav' = 'audio/wav'; '.flac' = 'audio/flac'
   '.mp3' = 'audio/mpeg'; '.md' = 'text/plain; charset=utf-8'; '.txt' = 'text/plain; charset=utf-8'
+  '.woff2' = 'font/woff2'; '.woff' = 'font/woff'; '.ttf' = 'font/ttf'; '.eot' = 'application/vnd.ms-fontobject'; '.webmanifest' = 'application/manifest+json'; '.xml' = 'application/xml'
 }
 
 $listener = [System.Net.HttpListener]::new()
