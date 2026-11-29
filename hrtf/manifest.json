@@ -1,0 +1,86 @@
+[
+  {
+    "file": "SADIE_II_D1_KU100_48k_subset.sofa",
+    "label": "SADIE II KU100（2467 方向に間引き・同梱）"
+  },
+  {
+    "file": "SADIE_II_D1_KU100_48k.sofa",
+    "label": "SADIE II KU100 完全版"
+  },
+  {
+    "file": "SADIE_II_D2_KEMAR_48k.sofa",
+    "label": "SADIE II KEMAR 完全版"
+  },
+  {
+    "file": "SADIE_II_H3_48k.sofa",
+    "label": "SADIE II 被験者 H3"
+  },
+  {
+    "file": "SADIE_II_H4_48k.sofa",
+    "label": "SADIE II 被験者 H4"
+  },
+  {
+    "file": "SADIE_II_H5_48k.sofa",
+    "label": "SADIE II 被験者 H5"
+  },
+  {
+    "file": "SADIE_II_H6_48k.sofa",
+    "label": "SADIE II 被験者 H6"
+  },
+  {
+    "file": "SADIE_II_H7_48k.sofa",
+    "label": "SADIE II 被験者 H7"
+  },
+  {
+    "file": "SADIE_II_H8_48k.sofa",
+    "label": "SADIE II 被験者 H8"
+  },
+  {
+    "file": "SADIE_II_H9_48k.sofa",
+    "label": "SADIE II 被験者 H9"
+  },
+  {
+    "file": "SADIE_II_H10_48k.sofa",
+    "label": "SADIE II 被験者 H10"
+  },
+  {
+    "file": "SADIE_II_H11_48k.sofa",
+    "label": "SADIE II 被験者 H11"
+  },
+  {
+    "file": "SADIE_II_H12_48k.sofa",
+    "label": "SADIE II 被験者 H12"
+  },
+  {
+    "file": "SADIE_II_H13_48k.sofa",
+    "label": "SADIE II 被験者 H13"
+  },
+  {
+    "file": "SADIE_II_H14_48k.sofa",
+    "label": "SADIE II 被験者 H14"
+  },
+  {
+    "file": "SADIE_II_H15_48k.sofa",
+    "label": "SADIE II 被験者 H15"
+  },
+  {
+    "file": "SADIE_II_H16_48k.sofa",
+    "label": "SADIE II 被験者 H16"
+  },
+  {
+    "file": "SADIE_II_H17_48k.sofa",
+    "label": "SADIE II 被験者 H17"
+  },
+  {
+    "file": "SADIE_II_H18_48k.sofa",
+    "label": "SADIE II 被験者 H18"
+  },
+  {
+    "file": "SADIE_II_H19_48k.sofa",
+    "label": "SADIE II 被験者 H19"
+  },
+  {
+    "file": "SADIE_II_H20_48k.sofa",
+    "label": "SADIE II 被験者 H20"
+  }
+]

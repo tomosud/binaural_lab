@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Binaural Lab — 方向と距離の定位試作</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>Binaural Lab</h1>
+  <span class="sub">イヤホンで方向と距離を伝える試作（SOFA HRIR ＋ 初期反射 ＋ 残響 ＋ 頭部追跡）</span>
+  <span id="status" class="status">停止中</span>
+</header>
+
+<main>
+  <!-- 左: 設定 -->
+  <section class="panel" id="controls">
+    <div class="row">
+      <button id="btnStart" class="primary">▶ 音声を開始</button>
+      <button id="btnStop" disabled>■ 停止</button>
+    </div>
+    <label class="field">音量 <input id="volume" type="range" min="-40" max="0" step="1" value="-14"> <output id="volumeOut">-14 dB</output></label>
+
+    <h2>音源</h2>
+    <label class="field">刺激 <select id="stimulus"></select></label>
+    <label class="field file">音声ファイル <input id="audioFile" type="file" accept="audio/*"></label>
+    <label class="field src-pos">方位 <input id="az" type="range" min="-180" max="180" step="1" value="30"> <output id="azOut"></output></label>
+    <label class="field src-pos">距離 <input id="dist" type="range" min="0" max="1000" step="1" value="500"> <output id="distOut"></output></label>
+    <label class="field src-pos">仰角 <input id="el" type="range" min="-45" max="80" step="1" value="0"> <output id="elOut"></output></label>
+    <label class="check"><input id="orbit" type="checkbox"> 自動で周回 <input id="orbitSpeed" type="range" min="5" max="120" value="30"> <output id="orbitOut"></output></label>
+    <label class="check"><input id="showSource" type="checkbox" checked> 音源位置を表示（視覚の手がかり）</label>
+
+    <h2>レンダラー</h2>
+    <label class="field">方式 <select id="renderer">
+      <option value="lab">自作（SOFA HRIR ＋ 部屋）</option>
+      <option value="panner">比較: ブラウザ標準 PannerNode（HRTF）</option>
+    </select></label>
+    <label class="field">HRTF <select id="hrtfSelect"></select></label>
+    <label class="field file">SOFA を開く <input id="sofaFile" type="file" accept=".sofa"></label>
+    <div id="hrtfInfo" class="info"></div>
+    <div class="info">「[」「]」キーで HRTF を切り替えて聴き比べられます（初回のみ前処理あり）。</div>
+    <label class="field" title="正面寄りの方向だけ、HRTF を引く仰角をずらす（真横で 0、後方には効かない）">前方の仰角補正 <input id="frontElev" type="range" min="-30" max="15" step="1" value="0"> <output id="frontElevOut"></output></label>
+
+    <h2>要素の切り替え</h2>
+    <div class="toggles">
+      <label class="check"><input type="checkbox" data-on="direct" checked> 直接音</label>
+      <label class="check"><input type="checkbox" data-on="refl" checked> 初期反射（1 次鏡像 6 本）</label>
+      <label class="check"><input type="checkbox" data-on="reverb" checked> 後期残響（FDN）</label>
+      <label class="check"><input type="checkbox" data-on="distAtt" checked> 距離減衰（1/r）</label>
+      <label class="check"><input type="checkbox" data-on="nearField" checked> 近距離 ILD・視差（&lt; 測定距離）</label>
+      <label class="check"><input type="checkbox" data-on="air" checked> 空気吸収</label>
+      <label class="check"><input type="checkbox" id="eqOn" checked> イヤホン EQ</label>
+      <label class="check"><input type="checkbox" id="htOn"> 頭部追跡（Webカメラ）</label>
+    </div>
+
+    <h2>部屋</h2>
+    <label class="field">プリセット <select id="roomPreset">
+      <option value="small">小部屋 4.5×3.8×2.5 m</option>
+      <option value="medium" selected>中部屋 10×9×3.2 m</option>
+      <option value="large">ホール 24×18×8 m</option>
+    </select></label>
+    <label class="field">残響時間 <input id="rt60" type="range" min="0.1" max="2.5" step="0.05" value="0.5"> <output id="rt60Out"></output></label>
+    <label class="field">残響量 <input id="revTrim" type="range" min="-18" max="12" step="1" value="0"> <output id="revTrimOut"></output></label>
+    <label class="field">反射量 <input id="reflTrim" type="range" min="-18" max="6" step="1" value="0"> <output id="reflTrimOut"></output></label>
+
+    <h2>イヤホン EQ</h2>
+    <label class="field">プリセット <select id="eqPreset"></select></label>
+    <textarea id="eqText" rows="5" spellcheck="false"></textarea>
+    <div class="row"><button id="eqApply">EQ を適用</button></div>
+    <div class="info">AutoEq の「Parametric EQ」書式を貼り付けられます。同梱の SADIE II は拡散音場で等化されているので、目標カーブは「Diffuse field」を選ぶのが筋です。</div>
+  </section>
+
+  <!-- 中央: 図 -->
+  <section class="panel" id="center">
+    <canvas id="view" width="560" height="560"></canvas>
+    <div class="meters">
+      <div>L <meter id="meterL" min="-60" max="0" value="-60"></meter></div>
+      <div>R <meter id="meterR" min="-60" max="0" value="-60"></meter></div>
+      <div id="loadInfo" class="info"></div>
+    </div>
+    <div class="head-manual">
+      <label class="field">頭の向き（手動）yaw <input id="yaw" type="range" min="-180" max="180" value="0"> <output id="yawOut"></output></label>
+      <label class="field">pitch <input id="pitch" type="range" min="-60" max="60" value="0"> <output id="pitchOut"></output></label>
+    </div>
+  </section>
+
+  <!-- 右: 頭部追跡・テスト -->
+  <section class="panel" id="side">
+    <h2>頭部追跡</h2>
+    <video id="video" playsinline muted></video>
+    <div class="row">
+      <button id="htCalib" disabled>正面を向いて校正</button>
+      <label class="check"><input id="htInvert" type="checkbox"> 左右反転</label>
+    </div>
+    <div id="htStatus" class="info">オフ</div>
+    <div id="htLatency" class="info"></div>
+
+    <h2>聴取テスト</h2>
+    <label class="field">方位 <select id="testAz">
+      <option value="8">8 方向（45° 間隔）</option>
+      <option value="12">12 方向（30° 間隔）</option>
+    </select></label>
+    <label class="field">距離 [m] <input id="testDist" type="text" value="0.5, 1, 2, 4"></label>
+    <label class="field">繰り返し <input id="testReps" type="number" min="1" max="5" value="1"></label>
+    <label class="field">条件メモ <input id="testNote" type="text" placeholder="例: 汎用HRTF・残響あり"></label>
+    <div class="row"><button id="testStart">テスト開始</button><button id="testAbort" disabled>中止</button></div>
+    <div id="testBox" class="testbox" hidden>
+      <div id="testProgress"></div>
+      <div class="info">聞こえた位置を図でクリックし、外在化を選んで「次へ」。</div>
+      <div id="extButtons" class="ext"></div>
+      <button id="testNext" class="primary" disabled>次へ</button>
+    </div>
+    <div id="testSummary" class="summary"></div>
+    <div class="row"><button id="csvSave" disabled>CSV を保存</button><button id="resultsClear" disabled>結果を消去</button></div>
+
+    <h2>自己診断</h2>
+    <div class="row"><button id="selftest">各スイッチの効きを測る</button></div>
+    <pre id="selftestOut" class="log"></pre>
+  </section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

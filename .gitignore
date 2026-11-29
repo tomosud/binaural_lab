@@ -1,0 +1,4 @@
+# 取得スクリプトで落とす完全版 HRTF（大きいので管理しない）
+hrtf/SADIE_II_*_48k.sofa
+node_modules/
+.claude/settings.local.json

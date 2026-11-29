@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "binaural-lab",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve.mjs", "8090", "--no-open"],
+      "port": 8090,
+      "url": "http://127.0.0.1:8090"
+    }
+  ]
+}
