@@ -26,3 +26,5 @@ binaural_lab での改変:
   - src/reducers/index.js: LAB_TOGGLE_STEP（一覧から任意の楽器・ステップを直接切り替える）を追加
   - src/components/stepButton, layouts/bottomSection/connectedComponents.js: ステップボタンに他の楽器の色の点
   - src/components/instrumentColumn: 楽器名の下に色の帯（鳴ると光る）
+  - src/lab/StatusBar.js, Badges.js, guide.js, prefs.js（追加）: 状態バー（モード・ボタンの役割・次にやること・注意）と手順の番号
+  - src/layouts/app/index.js: ヘッダーに StatusBar、パネルに Badges を重ねる

@@ -313,3 +313,138 @@
 .lab-ov-num.now {
   color: #ff5a00;
 }
+
+/* ---- 状態バー（パネルの上） ---- */
+.lab-status {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0 14px;
+  height: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  font-family: Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  color: #e9e8e7;
+  font-size: 12px;
+}
+
+.lab-status-chips {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.lab-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #2a2d30;
+  border: 1px solid #44484c;
+  border-radius: 3px;
+  padding: 1px 7px;
+  color: #e9e8e7;
+  font: inherit;
+}
+
+button.lab-status-chip {
+  cursor: pointer;
+}
+
+.lab-status-chip .lab-dot {
+  width: 9px;
+  height: 9px;
+  background: var(--inst);
+}
+
+.lab-status-toggle {
+  margin-left: auto;
+  cursor: pointer;
+}
+
+.lab-status-next {
+  font-size: 13px;
+  color: #f6edc6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lab-status-next.warn {
+  color: #ffb35c;
+  font-weight: bold;
+}
+
+.lab-status-modes {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  z-index: 20;
+  background: #1c1e20;
+  border: 1px solid #ff5a00;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.lab-status-modes .on {
+  color: #ff5a00;
+}
+
+/* ---- 手順の番号 ---- */
+.lab-badges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.lab-badge {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  background: rgba(40, 42, 45, 0.85);
+  border: 2px solid #8a8e91;
+  color: #e9e8e7;
+  font: bold 13px/20px Helvetica, Arial, sans-serif;
+  text-align: center;
+  pointer-events: auto;
+  cursor: help;
+}
+
+.lab-badge.active {
+  background: #ff5a00;
+  border-color: #fff;
+  color: #111;
+  animation: lab-pulse 1.4s ease-in-out infinite;
+}
+
+.lab-badge-label {
+  position: absolute;
+  left: 26px;
+  top: -1px;
+  white-space: nowrap;
+  background: #ff5a00;
+  color: #111;
+  border-radius: 3px;
+  padding: 0 6px;
+  font: bold 12px/22px "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+
+@keyframes lab-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 90, 0, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(255, 90, 0, 0);
+  }
+}

@@ -13,6 +13,8 @@ import BottomSection from "layouts/bottomSection";
 
 // binaural_lab
 import LabDock from "lab/LabDock";
+import StatusBar from "lab/StatusBar";
+import Badges from "lab/Badges";
 
 // Components
 import Octicon from "react-octicon";
@@ -199,6 +201,7 @@ const AppLayout = React.memo(
               />
               <ConnectedResetButton xstyle={styles.resetButton} />
             </div>
+            <StatusBar />
             <GithubLink />
           </div>
           <div {...stylex.props(styles.appWrapper)}>
@@ -260,6 +263,7 @@ const AppLayout = React.memo(
               </a>
             </div>
           </div>
+          <Badges />
         </div>
         <LabDock />
       </div>
