@@ -71,6 +71,91 @@ class EarPath {
   }
 }
 
+// 10〜80 ms の拡散した初期反射（両耳で独立な velvet noise。binaural-processor.js と multi-binaural-processor.js で同じもの）
+// 1 次反射と FDN の立ち上がりの間を埋め、正面の音にも両耳差を足す（正面の音は直接音にも左右対称な部屋の
+// 1 次反射にも両耳差がほとんどなく、頭の中に崩れやすい）。250 Hz 以下は両耳で共通にする（FDN と同じ扱い）。
+// 送り（全音源の和、距離によらない）に掛ける。レベルは後期残響の level に対する dB（diffuseDb）。
+const DE_START = 0.010;
+const DE_END = 0.080;
+const DE_DENSITY = 1500; // 1 秒あたりのインパルス数
+const DE_TAU = 0.035; // 減衰の時定数（秒）
+
+class DiffuseEarly {
+  constructor(fs) {
+    let seed = 12345;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const cell = fs / DE_DENSITY;
+    const n0 = Math.round(DE_START * fs);
+    const n1 = Math.round(DE_END * fs);
+    this.ears = [0, 1].map(() => {
+      const d = [];
+      const a = [];
+      for (let c = n0; c < n1; c += cell) {
+        const pos = Math.floor(c + rand() * cell);
+        if (pos >= n1) break;
+        const t = pos / fs - DE_START;
+        d.push(pos);
+        a.push((rand() < 0.5 ? -1 : 1) * Math.exp(-t / DE_TAU) * (0.6 + 0.4 * rand()));
+      }
+      // 各耳のエネルギーを 1 に
+      let e = 0;
+      for (const v of a) e += v * v;
+      const k = 1 / Math.sqrt(e);
+      return { d: Int32Array.from(d), a: Float32Array.from(a, (v) => v * k) };
+    });
+    this.maxDelay = n1;
+    this.gain = 0;
+    this.quiet = 1e9;
+    this.sHp = 0;
+    this.sHpA = Math.exp((-2 * Math.PI * 250) / fs);
+    this.lpA = Math.exp((-2 * Math.PI * 6000) / fs); // 壁の吸収相当
+    this.lpL = 0;
+    this.lpR = 0;
+  }
+
+  // ring: 送りのリング、w0: このブロックの先頭の書き込み位置
+  render(ring, mask, w0, outL, outR, target) {
+    let anyIn = false;
+    for (let n = 0; n < outL.length; n++) {
+      if (ring[(w0 + n) & mask] !== 0) {
+        anyIn = true;
+        break;
+      }
+    }
+    this.quiet = anyIn ? 0 : this.quiet + outL.length;
+    if (this.quiet > this.maxDelay + outL.length && this.gain === target) return;
+    const [EL, ER] = this.ears;
+    const nL = EL.d.length, nR = ER.d.length;
+    const B = outL.length;
+    for (let n = 0; n < B; n++) {
+      const g = this.gain + (target - this.gain) * ((n + 1) / B);
+      const base = w0 + n;
+      let l = 0, r = 0;
+      for (let k = 0; k < nL; k++) l += EL.a[k] * ring[(base - EL.d[k]) & mask];
+      for (let k = 0; k < nR; k++) r += ER.a[k] * ring[(base - ER.d[k]) & mask];
+      l *= g;
+      r *= g;
+      this.lpL = (1 - this.lpA) * l + this.lpA * this.lpL;
+      this.lpR = (1 - this.lpA) * r + this.lpA * this.lpR;
+      const M = 0.5 * (this.lpL + this.lpR);
+      const S = 0.5 * (this.lpL - this.lpR);
+      this.sHp = (1 - this.sHpA) * S + this.sHpA * this.sHp;
+      const sHi = S - this.sHp;
+      outL[n] += M + sHi;
+      outR[n] += M - sHi;
+    }
+    this.gain = target;
+  }
+
+  reset() {
+    this.gain = 0;
+    this.lpL = this.lpR = this.sHp = 0;
+  }
+}
+
 class BinauralProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -80,15 +165,17 @@ class BinauralProcessor extends AudioWorkletProcessor {
     this.p = {
       src: { x: 1, y: 0, z: 0 },
       head: { yaw: 0, pitch: 0, roll: 0 },
-      on: { direct: true, refl: true, reverb: true, distAtt: true, nearField: true, air: true },
-      room: { W: 10, D: 9, H: 3.2, lx: 5, ly: 4.5, lz: 1.2, rt60: 0.5, wallRefl: 0.8, wallLp: 7000 },
+      on: { direct: true, refl: true, reverb: true, diffuse: true, distAtt: true, nearField: true, air: true },
+      room: { W: 10, D: 9, H: 3.2, lx: 5, ly: 3.7, lz: 1.2, rt60: 0.5, wallRefl: 0.8, wallLp: 7000 },
       reverbTrimDb: 0,
       reflTrimDb: 0,
+      diffuseDb: 0, // 拡散初期反射（10〜80 ms）のレベル。後期残響に対する dB
       frontElevCorr: 0, // 度。負で前方の音像を下げる
     };
     this.pendingAck = [];
     this.loadAcc = 0;
     this.loadBlocks = 0;
+    this.diffuse = new DiffuseEarly(sampleRate);
     this.port.onmessage = (e) => this.onMessage(e.data);
     // OfflineAudioContext での自己診断用: 生成時に HRTF と初期パラメータを受け取れる
     const po = options && options.processorOptions;
@@ -110,12 +197,14 @@ class BinauralProcessor extends AudioWorkletProcessor {
       }
       if (msg.reverbTrimDb !== undefined) p.reverbTrimDb = msg.reverbTrimDb;
       if (msg.reflTrimDb !== undefined) p.reflTrimDb = msg.reflTrimDb;
+      if (msg.diffuseDb !== undefined) p.diffuseDb = msg.diffuseDb;
       if (msg.frontElevCorr !== undefined && msg.frontElevCorr !== p.frontElevCorr) {
         p.frontElevCorr = msg.frontElevCorr;
         for (const pth of this.paths || []) pth.key = pth.key && 'stale'; // フィルタを作り直させる
       }
       if (msg.ackId !== undefined) this.pendingAck.push(msg.ackId);
     } else if (msg.type === 'reset') {
+      this.diffuse.reset();
       this.ring.fill(0);
       if (this.fdn) for (const l of this.fdn.lines) l.buf.fill(0);
       for (const ep of this.allEarPaths()) {
@@ -361,6 +450,11 @@ class BinauralProcessor extends AudioWorkletProcessor {
 
     // 後期残響
     if (this.fdn) this.renderReverb(outL, outR, p.on.reverb);
+    if (this.fdn) {
+      const on = p.on.refl && p.on.diffuse;
+      const tgt = on ? this.fdn.level * Math.pow(10, (p.diffuseDb + p.reverbTrimDb) / 20) : 0;
+      this.diffuse.render(this.ring, RMASK, this.w - BLOCK, outL, outR, tgt);
+    }
 
     // ack（頭部追跡の遅延測定用）: このブロックの先頭フレームを返す
     if (this.pendingAck.length) {

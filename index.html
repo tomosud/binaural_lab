@@ -48,10 +48,12 @@
     <div class="toggles">
       <label class="check"><input type="checkbox" data-on="direct" checked> 直接音</label>
       <label class="check"><input type="checkbox" data-on="refl" checked> 初期反射（1 次鏡像 6 本）</label>
+      <label class="check" title="10〜80 ms に、左右の耳で独立な細かい反射を足す（正面の音にも両耳差が付き、頭の外に出やすくなる）"><input type="checkbox" data-on="diffuse" checked> 拡散初期反射（10〜80 ms、左右で独立）</label>
       <label class="check"><input type="checkbox" data-on="reverb" checked> 後期残響（FDN）</label>
       <label class="check"><input type="checkbox" data-on="distAtt" checked> 距離減衰（1/r）</label>
       <label class="check"><input type="checkbox" data-on="nearField" checked> 近距離 ILD・視差（&lt; 測定距離）</label>
       <label class="check"><input type="checkbox" data-on="air" checked> 空気吸収</label>
+      <label class="check" title="正面ほど深く、7 kHz に −8 dB のノッチ（正面の音が上に聞こえるのを下げる。真横・後ろ・上方には掛けない）"><input type="checkbox" id="frontNotch" checked> 前方の 7 kHz ノッチ</label>
       <label class="check"><input type="checkbox" id="eqOn" checked> イヤホン EQ</label>
       <label class="check"><input type="checkbox" id="htOn"> 頭部追跡（Webカメラ）</label>
     </div>
@@ -96,6 +98,7 @@
       <label class="check"><input id="htInvert" type="checkbox"> 左右反転</label>
     </div>
     <div id="htStatus" class="info">オフ</div>
+    <div id="turnGuideHost"></div>
     <div id="htLatency" class="info"></div>
 
     <h2>聴取テスト</h2>

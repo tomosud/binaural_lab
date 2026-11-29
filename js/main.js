@@ -7,20 +7,24 @@ import { TopView } from './view.js';
 import { HeadTracker, median } from './headtracker.js';
 import { ListeningTest, EXT_LABELS } from './listening-test.js';
 import { runSelfTest } from './selftest.js';
+import { applyFrontCue } from './front-cue.js';
+import { TurnGuide, installTurnGuideCss } from './turn-guide.js';
 
 const $ = (id) => document.getElementById(id);
 const FS = 48000;
 const DEG = Math.PI / 180;
 
 const ROOMS = {
-  small: { W: 4.5, D: 3.8, H: 2.5, lx: 2.25, ly: 1.9, lz: 1.2, rt60: 0.3 },
-  medium: { W: 10, D: 9, H: 3.2, lx: 5, ly: 4.5, lz: 1.2, rt60: 0.5 },
-  large: { W: 24, D: 18, H: 8, lx: 12, ly: 9, lz: 1.5, rt60: 1.2 },
+  // 聴き手は左右の真ん中から少しずらす（左右対称だと、正面の音の側壁反射が両耳で同じになり、両耳差を足さない）
+  small: { W: 4.5, D: 3.8, H: 2.5, lx: 2.25, ly: 1.55, lz: 1.2, rt60: 0.3 },
+  medium: { W: 10, D: 9, H: 3.2, lx: 5, ly: 3.7, lz: 1.2, rt60: 0.5 },
+  large: { W: 24, D: 18, H: 8, lx: 12, ly: 7.4, lz: 1.5, rt60: 1.2 },
 };
 
 const state = {
   renderer: 'lab',
-  on: { direct: true, refl: true, reverb: true, distAtt: true, nearField: true, air: true },
+  on: { direct: true, refl: true, reverb: true, diffuse: true, distAtt: true, nearField: true, air: true },
+  frontNotch: true, // 前方の 7 kHz ノッチ（js/front-cue.js）
   eq: true,
   headTracking: false,
   showSource: true,
@@ -100,9 +104,12 @@ async function selectHrtf(key, source) {
   }
 }
 
+let lastHrtf = null;
 function sendHrtf(h) {
-  const { meta, ...data } = h;
+  lastHrtf = h;
+  const { meta, ...raw } = h;
   void meta;
+  const data = state.frontNotch ? applyFrontCue(raw) : raw;
   graph.lab.port.postMessage({ type: 'hrtf', data });
 }
 
@@ -322,6 +329,8 @@ function conditionFields() {
     direct: state.on.direct,
     refl: state.on.refl,
     reverb: state.on.reverb,
+    diffuse: state.on.diffuse,
+    frontNotch: state.frontNotch,
     distAtt: state.on.distAtt,
     nearField: state.on.nearField,
     air: state.on.air,
@@ -415,6 +424,10 @@ function setupUi() {
     applyEq();
   });
   $('htOn').addEventListener('change', (e) => toggleTracking(e.target.checked));
+  $('frontNotch').addEventListener('change', (e) => {
+    state.frontNotch = e.target.checked;
+    if (graph && lastHrtf) sendHrtf(lastHrtf);
+  });
   $('htCalib').addEventListener('click', () => tracker && tracker.calibrate());
   $('htInvert').addEventListener('change', (e) => tracker && (tracker.invertYaw = e.target.checked));
 
@@ -576,8 +589,10 @@ function endTest(aborted) {
 }
 
 // 頭部姿勢の受け取り → レンダラーへ送り、反映されたブロックの時刻で遅延を測る
+let turnGuide = null;
 function handlePose(pose, t) {
   state.trackedHead = pose;
+  if (turnGuide) turnGuide.update(pose.yaw);
   const id = latency.nextId++;
   latency.pending.set(id, t);
   if (latency.pending.size > 200) latency.pending.delete(latency.pending.keys().next().value);
@@ -595,6 +610,11 @@ async function toggleTracking(on) {
       tracker.invertYaw = $('htInvert').checked;
       await tracker.start();
       state.headTracking = true;
+      if (!turnGuide) {
+        installTurnGuideCss();
+        turnGuide = new TurnGuide($('turnGuideHost'));
+      }
+      turnGuide.start();
       $('htCalib').disabled = false;
     } catch (e) {
       console.error(e);

@@ -10,6 +10,8 @@
 
 import { SURFACES, loadRecorded, synthSurface } from './footsteps.js';
 import { initTts, synthesize, positionLine, chatLine, directionWord } from './speech.js';
+import { applyFrontCue } from '../js/front-cue.js';
+import { TurnGuide, installTurnGuideCss } from '../js/turn-guide.js';
 
 const LAB_BASE = new URL('../', import.meta.url);
 const HERE = new URL('./', import.meta.url);
@@ -20,7 +22,8 @@ const DEG = Math.PI / 180;
 const ENV = {
   indoor: {
     label: '室内（6 × 5 m の部屋、残響 0.45 秒）',
-    room: { W: 6, D: 5, H: 2.6, lx: 3, ly: 2.5, lz: EAR_H, rt60: 0.45, wallRefl: 0.8, wallLp: 7000 },
+    // 聴き手は左右の真ん中から 0.5 m ずらす（左右対称だと正面の音の側壁反射が両耳で同じになる）
+    room: { W: 6, D: 5, H: 2.6, lx: 3, ly: 2.0, lz: EAR_H, rt60: 0.45, wallRefl: 0.8, wallLp: 7000 },
     on: { refl: true, reverb: true },
     gainDb: 0,
   },
@@ -52,6 +55,7 @@ const S = {
   voiceDb: 0,
   stepDb: -2,
   spatial: true,
+  frontFix: true, // 前方の補正（7 kHz ノッチ + 拡散初期反射）
   head: { yaw: 0, pitch: 0, roll: 0 },
   headSource: 'manual',
   running: false,
@@ -137,19 +141,26 @@ async function startAudio() {
   setStatus('HRTF を準備中…（初回だけ数秒かかります）');
   const hrtf = await loader.loadPreparedHrtf(new URL(`hrtf/${item.file}`, LAB_BASE).href, item.file, ctx.sampleRate);
   const { meta, ...data } = hrtf;
-  node.port.postMessage({ type: 'hrtf', data });
+  a.hrtfRaw = data;
   a.status = 'ready';
   audio = a;
+  sendHrtf();
   sendEnv();
   sendHead();
   applyMix();
   applyLevels();
 }
 
+function sendHrtf() {
+  if (!audio || !audio.hrtfRaw) return;
+  const data = S.frontFix ? applyFrontCue(audio.hrtfRaw) : audio.hrtfRaw;
+  audio.node.port.postMessage({ type: 'hrtf', data });
+}
+
 function sendEnv() {
   if (!audio) return;
   const e = env();
-  audio.node.port.postMessage({ type: 'params', room: e.room, on: e.on });
+  audio.node.port.postMessage({ type: 'params', room: e.room, on: { ...e.on, diffuse: S.frontFix } });
   audio.master.gain.setTargetAtTime(dbToGain(e.gainDb), audio.ctx.currentTime, 0.05);
 }
 
@@ -707,7 +718,7 @@ function setSegOn(id, v) {
 }
 
 const SAVE_KEY = 'binaural-lab-walker';
-const SAVED = ['surface', 'footSource', 'motion', 'speed', 'radius', 'talk', 'interval', 'faceMe', 'stopToTalk', 'voiceDb', 'stepDb', 'spatial'];
+const SAVED = ['surface', 'footSource', 'motion', 'speed', 'radius', 'talk', 'interval', 'faceMe', 'stopToTalk', 'voiceDb', 'stepDb', 'spatial', 'frontFix'];
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(Object.fromEntries(SAVED.map((k) => [k, S[k]]))));
@@ -758,7 +769,11 @@ function initUi() {
   bindRange('interval', 'interval', (v) => `${v} 秒`);
   bindRange('voiceDb', 'voiceDb', (v) => `${v > 0 ? '+' : ''}${v} dB`, applyLevels);
   bindRange('stepDb', 'stepDb', (v) => `${v > 0 ? '+' : ''}${v} dB`, applyLevels);
-  for (const [id, key, fn] of [['faceMe', 'faceMe'], ['stopToTalk', 'stopToTalk'], ['spatial', 'spatial', applyMix]]) {
+  const onFrontFix = () => {
+    sendHrtf();
+    sendEnv();
+  };
+  for (const [id, key, fn] of [['faceMe', 'faceMe'], ['stopToTalk', 'stopToTalk'], ['spatial', 'spatial', applyMix], ['frontFix', 'frontFix', onFrontFix]]) {
     $(id).checked = S[key];
     $(id).addEventListener('change', () => {
       S[key] = $(id).checked;
@@ -788,10 +803,12 @@ function initUi() {
     sendHead();
   });
   let tracker = null;
+  let guide = null;
   $('btnTrack').addEventListener('click', async () => {
     if (tracker) {
       tracker.stop();
       tracker = null;
+      if (guide) guide.hide();
       S.headSource = 'manual';
       S.head = { yaw: Number(yaw.value) * DEG, pitch: 0, roll: 0 };
       sendHead();
@@ -807,6 +824,7 @@ function initUi() {
         video: $('cam'),
         onStatus: (s) => ($('trackStatus').textContent = s),
         onPose: (pose) => {
+          if (guide) guide.update(pose.yaw);
           S.head = pose;
           sendHead();
           yaw.value = Math.round(pose.yaw / DEG);
@@ -818,6 +836,11 @@ function initUi() {
       $('btnTrack').textContent = '📷 カメラを止める';
       $('btnCalib').disabled = false;
       await tracker.start();
+      if (!guide) {
+        installTurnGuideCss();
+        guide = new TurnGuide($('turnGuideHost'));
+      }
+      guide.start();
     } catch (err) {
       console.error(err);
       tracker = null;

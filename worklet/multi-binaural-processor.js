@@ -145,6 +145,91 @@ class Source {
   }
 }
 
+// 10〜80 ms の拡散した初期反射（両耳で独立な velvet noise。binaural-processor.js と multi-binaural-processor.js で同じもの）
+// 1 次反射と FDN の立ち上がりの間を埋め、正面の音にも両耳差を足す（正面の音は直接音にも左右対称な部屋の
+// 1 次反射にも両耳差がほとんどなく、頭の中に崩れやすい）。250 Hz 以下は両耳で共通にする（FDN と同じ扱い）。
+// 送り（全音源の和、距離によらない）に掛ける。レベルは後期残響の level に対する dB（diffuseDb）。
+const DE_START = 0.010;
+const DE_END = 0.080;
+const DE_DENSITY = 1500; // 1 秒あたりのインパルス数
+const DE_TAU = 0.035; // 減衰の時定数（秒）
+
+class DiffuseEarly {
+  constructor(fs) {
+    let seed = 12345;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const cell = fs / DE_DENSITY;
+    const n0 = Math.round(DE_START * fs);
+    const n1 = Math.round(DE_END * fs);
+    this.ears = [0, 1].map(() => {
+      const d = [];
+      const a = [];
+      for (let c = n0; c < n1; c += cell) {
+        const pos = Math.floor(c + rand() * cell);
+        if (pos >= n1) break;
+        const t = pos / fs - DE_START;
+        d.push(pos);
+        a.push((rand() < 0.5 ? -1 : 1) * Math.exp(-t / DE_TAU) * (0.6 + 0.4 * rand()));
+      }
+      // 各耳のエネルギーを 1 に
+      let e = 0;
+      for (const v of a) e += v * v;
+      const k = 1 / Math.sqrt(e);
+      return { d: Int32Array.from(d), a: Float32Array.from(a, (v) => v * k) };
+    });
+    this.maxDelay = n1;
+    this.gain = 0;
+    this.quiet = 1e9;
+    this.sHp = 0;
+    this.sHpA = Math.exp((-2 * Math.PI * 250) / fs);
+    this.lpA = Math.exp((-2 * Math.PI * 6000) / fs); // 壁の吸収相当
+    this.lpL = 0;
+    this.lpR = 0;
+  }
+
+  // ring: 送りのリング、w0: このブロックの先頭の書き込み位置
+  render(ring, mask, w0, outL, outR, target) {
+    let anyIn = false;
+    for (let n = 0; n < outL.length; n++) {
+      if (ring[(w0 + n) & mask] !== 0) {
+        anyIn = true;
+        break;
+      }
+    }
+    this.quiet = anyIn ? 0 : this.quiet + outL.length;
+    if (this.quiet > this.maxDelay + outL.length && this.gain === target) return;
+    const [EL, ER] = this.ears;
+    const nL = EL.d.length, nR = ER.d.length;
+    const B = outL.length;
+    for (let n = 0; n < B; n++) {
+      const g = this.gain + (target - this.gain) * ((n + 1) / B);
+      const base = w0 + n;
+      let l = 0, r = 0;
+      for (let k = 0; k < nL; k++) l += EL.a[k] * ring[(base - EL.d[k]) & mask];
+      for (let k = 0; k < nR; k++) r += ER.a[k] * ring[(base - ER.d[k]) & mask];
+      l *= g;
+      r *= g;
+      this.lpL = (1 - this.lpA) * l + this.lpA * this.lpL;
+      this.lpR = (1 - this.lpA) * r + this.lpA * this.lpR;
+      const M = 0.5 * (this.lpL + this.lpR);
+      const S = 0.5 * (this.lpL - this.lpR);
+      this.sHp = (1 - this.sHpA) * S + this.sHpA * this.sHp;
+      const sHi = S - this.sHp;
+      outL[n] += M + sHi;
+      outR[n] += M - sHi;
+    }
+    this.gain = target;
+  }
+
+  reset() {
+    this.gain = 0;
+    this.lpL = this.lpR = this.sHp = 0;
+  }
+}
+
 class MultiBinauralProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -156,10 +241,11 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
     this.sendRing = new Float32Array(RING); // 残響への送り（全音源の和）
     this.p = {
       head: { yaw: 0, pitch: 0, roll: 0 },
-      on: { direct: true, refl: true, reverb: true, distAtt: true, nearField: true, air: true },
-      room: { W: 10, D: 9, H: 3.2, lx: 5, ly: 4.5, lz: 1.2, rt60: 0.5, wallRefl: 0.8, wallLp: 7000 },
+      on: { direct: true, refl: true, reverb: true, diffuse: true, distAtt: true, nearField: true, air: true },
+      room: { W: 10, D: 9, H: 3.2, lx: 5, ly: 3.7, lz: 1.2, rt60: 0.5, wallRefl: 0.8, wallLp: 7000 },
       reverbTrimDb: 0,
       reflTrimDb: 0,
+      diffuseDb: 0, // 拡散初期反射（10〜80 ms）のレベル。後期残響に対する dB
       frontElevCorr: 0,
     };
     this.spkBus = [];
@@ -170,9 +256,11 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
     this.loadBlocks = 0;
     this.activeAcc = 0;
     this.levelBlocks = 0;
+    this.diffuse = new DiffuseEarly(sampleRate);
     this.port.onmessage = (e) => this.onMessage(e.data);
-    if (po.params) this.onMessage({ type: 'params', ...po.params });
+    // HRTF を先に（音源はそこで作られるので、params の sources がその後で効くように）
     if (po.hrtf) this.setHrtf(po.hrtf);
+    if (po.params) this.onMessage({ type: 'params', ...po.params });
   }
 
   onMessage(msg) {
@@ -188,6 +276,7 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
       }
       if (msg.reverbTrimDb !== undefined) p.reverbTrimDb = msg.reverbTrimDb;
       if (msg.reflTrimDb !== undefined) p.reflTrimDb = msg.reflTrimDb;
+      if (msg.diffuseDb !== undefined) p.diffuseDb = msg.diffuseDb;
       if (msg.frontElevCorr !== undefined && msg.frontElevCorr !== p.frontElevCorr) {
         p.frontElevCorr = msg.frontElevCorr;
         for (const s of this.sources) s.direct.key = s.direct.key && 'stale';
@@ -205,6 +294,7 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
         }
       }
     } else if (msg.type === 'reset') {
+      this.diffuse.reset();
       for (const s of this.sources) {
         s.ring.fill(0);
         s.resetPaths();
@@ -433,6 +523,11 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
 
     // 後期残響
     if (this.fdn) this.renderReverb(outL, outR, p.on.reverb);
+    if (this.fdn) {
+      const on = p.on.refl && p.on.diffuse;
+      const tgt = on ? this.fdn.level * Math.pow(10, (p.diffuseDb + p.reverbTrimDb) / 20) : 0;
+      this.diffuse.render(this.sendRing, RMASK, this.w - BLOCK, outL, outR, tgt);
+    }
 
     // 処理負荷（Date.now の分解能は 1 ms なので長時間平均）と、音源ごとのピーク
     this.loadAcc += Date.now() - t0;

@@ -137,7 +137,13 @@ async function initSpatial(out) {
     item.file,
     ctx.sampleRate
   );
-  const { meta, ...data } = hrtf;
+  const { meta, ...raw } = hrtf;
+  // 前方の補正: 正面ほど深く 7 kHz を下げる（正面の音が上に聞こえるのを抑える）。
+  // 10〜80 ms の拡散初期反射と、聴き手を部屋の真ん中からずらす配置は、空間化の処理側の既定値で入っている
+  const frontCue = await import(
+    /* webpackIgnore: true */ new URL("js/front-cue.js", LAB_BASE).href
+  );
+  const data = frontCue.applyFrontCue(raw);
   node.port.postMessage({ type: "hrtf", data });
   out.spatial.hrtf = { label: item.label, meta };
   sendPositions(out);

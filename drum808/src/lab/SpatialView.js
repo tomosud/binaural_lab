@@ -244,6 +244,8 @@ const SpatialView = () => {
   const sideRef = React.useRef(null);
   const videoRef = React.useRef(null);
   const trackerRef = React.useRef(null);
+  const guideHostRef = React.useRef(null);
+  const guideRef = React.useRef(null);
   const live = React.useRef({ ripples: [], levels: {}, hover: null, drag: null, viewR, names });
   live.current.viewR = viewR;
   live.current.names = names;
@@ -390,6 +392,7 @@ const SpatialView = () => {
     if (tracking.on) {
       if (trackerRef.current) trackerRef.current.stop();
       trackerRef.current = null;
+      if (guideRef.current) guideRef.current.hide();
       setTracking({ on: false, status: "" });
       setHead({ yaw: 0, pitch: 0, roll: 0 }, "manual");
       return;
@@ -401,11 +404,23 @@ const SpatialView = () => {
       const tracker = new mod.HeadTracker({
         video: videoRef.current,
         onStatus: s => setTracking(t => ({ ...t, status: s })),
-        onPose: pose => setHead(pose, "tracking")
+        onPose: pose => {
+          if (guideRef.current) guideRef.current.update(pose.yaw);
+          setHead(pose, "tracking");
+        }
       });
       trackerRef.current = tracker;
       setTracking({ on: true, status: "準備中…" });
       await tracker.start();
+      // 首振りの案内（頭を左右に大きく振ると、正面・真後ろの音が頭の外に出やすくなる）
+      if (!guideRef.current && guideHostRef.current) {
+        const tg = await import(
+          /* webpackIgnore: true */ new URL("js/turn-guide.js", LAB_BASE).href
+        );
+        tg.installTurnGuideCss();
+        guideRef.current = new tg.TurnGuide(guideHostRef.current);
+      }
+      if (guideRef.current) guideRef.current.start();
     } catch (err) {
       console.error(err);
       trackerRef.current = null;
@@ -573,6 +588,7 @@ const SpatialView = () => {
               {tracking.status ||
                 "頭を回しても音が部屋に留まると、頭の外で鳴っているように聞こえやすくなります。"}
             </div>
+            <div ref={guideHostRef} />
             <video ref={videoRef} className="lab-video" playsInline muted />
           </div>
         </div>

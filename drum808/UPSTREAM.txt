@@ -32,3 +32,5 @@ binaural_lab での改変:
   - src/reducers/index.js: LAB_CLEAR_PATTERN（チュートリアルの練習用にパターンを空にする）を追加
   - src/components/stepButton: data-lab="step"（チュートリアルの枠の位置合わせ用）
   - src/layouts/app/index.js: フッターの Tutorial リンク（本家の /tutorial）をチュートリアルを開くボタンに
+  - src/lab/output.js: 前方の補正（../js/front-cue.js の 7 kHz ノッチ）を HRTF に掛けてから空間化へ送る
+  - src/lab/SpatialView.js: 頭部追跡を始めたら首振りの案内（../js/turn-guide.js）を出す
