@@ -7,3 +7,7 @@ node_modules/
 drum808/node_modules/
 drum808/out/
 drum808/dist/
+
+# Walker: 第三者の足音素材から切り出したもの（手元専用）と TTS ビルド用の node_modules
+walker/steps/
+tools/walker-tts/node_modules/

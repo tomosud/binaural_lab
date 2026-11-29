@@ -1,0 +1,14 @@
+{
+  "name": "walker-tts",
+  "private": true,
+  "type": "module",
+  "description": "binaural_lab walker: Japanese TTS (piper-plus / Tsukuyomi-chan) bundle for the browser",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "onnxruntime-web": "^1.31.1",
+    "piper-plus": "^0.9.1"
+  }
+}

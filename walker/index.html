@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Walker — 歩きながら話しかける</title>
+  <link rel="stylesheet" href="walker.css">
+</head>
+<body>
+<header>
+  <h1>Walker</h1>
+  <span class="sub">あなたのまわりを人が歩きながら話しかけます（イヤホンで聴いてください）</span>
+  <nav><a href="../">Binaural Lab</a> <a href="../808/">808</a></nav>
+</header>
+
+<main>
+  <section class="stage">
+    <canvas id="view" width="640" height="560"></canvas>
+    <div class="readout" id="readout">—</div>
+    <p class="hint">床をクリックすると、そこへ歩いていきます。下の向きのスライダーかカメラで、あなたの頭の向きを変えられます。</p>
+  </section>
+
+  <section class="controls">
+    <div class="row">
+      <button id="btnStart" class="primary">▶ はじめる</button>
+      <button id="btnPause" disabled>⏸ 止める</button>
+      <span id="status" class="muted">イヤホンを付けて「はじめる」を押してください</span>
+    </div>
+
+    <h2>歩き方</h2>
+    <div class="seg" id="motion">
+      <button data-v="wander" class="on">自由に歩く</button>
+      <button data-v="circle">まわりを回る</button>
+      <button data-v="stay">立ち止まる</button>
+    </div>
+    <label class="field">速さ <input id="speed" type="range" min="0.4" max="2.0" step="0.05" value="1.0"> <output id="speedOut"></output></label>
+    <label class="field circle-only">回る半径 <input id="radius" type="range" min="0.8" max="4" step="0.1" value="1.8"> <output id="radiusOut"></output></label>
+
+    <h2>床</h2>
+    <div class="seg" id="surface"></div>
+    <div class="row small">
+      <label class="check"><input type="radio" name="footSrc" value="recorded" id="footRec"> 録音から切り出した足音</label>
+      <label class="check"><input type="radio" name="footSrc" value="synth" id="footSyn"> 合成した足音</label>
+    </div>
+    <p class="muted small" id="envNote"></p>
+
+    <h2>声（つくよみちゃん）</h2>
+    <div class="seg" id="talk">
+      <button data-v="position" class="on">いる場所を言う</button>
+      <button data-v="chat">おしゃべり</button>
+      <button data-v="off">話さない</button>
+    </div>
+    <label class="field">話す間隔 <input id="interval" type="range" min="2" max="20" step="1" value="5"> <output id="intervalOut"></output></label>
+    <label class="check"><input id="faceMe" type="checkbox" checked> 話すときはこちらを向く</label>
+    <label class="check"><input id="stopToTalk" type="checkbox"> 話すときは立ち止まる</label>
+    <div class="say">
+      <input id="sayText" type="text" maxlength="80" placeholder="言わせたい言葉（例: こんにちは、聞こえますか）">
+      <button id="btnSay">話させる</button>
+    </div>
+    <div class="progress" id="ttsProgress" hidden><div class="bar"><span id="ttsBar"></span></div><span id="ttsMsg"></span></div>
+
+    <h2>あなたの頭の向き</h2>
+    <label class="field">向き <input id="yaw" type="range" min="-180" max="180" step="1" value="0"> <output id="yawOut"></output></label>
+    <div class="row">
+      <button id="btnTrack">📷 カメラで頭の向きを追う</button>
+      <button id="btnCalib" disabled>正面をリセット</button>
+    </div>
+    <p class="muted small" id="trackStatus"></p>
+    <video id="cam" playsinline muted hidden></video>
+
+    <h2>音</h2>
+    <label class="field">声の音量 <input id="voiceDb" type="range" min="-24" max="6" step="1" value="0"> <output id="voiceDbOut"></output></label>
+    <label class="field">足音の音量 <input id="stepDb" type="range" min="-24" max="6" step="1" value="-2"> <output id="stepDbOut"></output></label>
+    <label class="check"><input id="spatial" type="checkbox" checked> 立体音響（オフにすると左右に振るだけの音になります。聴き比べ用）</label>
+    <p class="muted small" id="engineStats"></p>
+  </section>
+</main>
+
+<footer>
+  音声: Piper Plus:つくよみちゃん（非公式モデル。piper-plus / ayousanz/piper-plus-tsukuyomi-chan）・
+  HRTF: SADIE II（University of York, Apache-2.0）・
+  <span id="footCredit">足音: 合成</span>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

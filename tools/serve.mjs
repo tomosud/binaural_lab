@@ -23,6 +23,7 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.wav': 'audio/wav',
+  '.wasm': 'application/wasm',
   '.flac': 'audio/flac',
   '.mp3': 'audio/mpeg',
   '.md': 'text/plain; charset=utf-8',
