@@ -1,0 +1,187 @@
+/* binaural_lab: 808 に足した画面のスタイル（パネルの暗い色に合わせる） */
+.lab-dock {
+  width: 1400px;
+  margin: 18px auto 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  color: #e9e8e7;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.lab-card {
+  background: #1c1e20;
+  border: 1px solid #3a3d40;
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+
+.lab-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.lab-card-head h2 {
+  font-size: 17px;
+  font-weight: bold;
+  color: #ff5a00;
+  margin: 0;
+}
+
+.lab-muted {
+  color: #9b9fa0;
+  font-size: 13px;
+  flex: 1;
+}
+
+.lab-hint {
+  color: #9b9fa0;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+.lab-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #9b9fa0;
+  margin-top: 6px;
+}
+
+.lab-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lab-chip {
+  background: #2a2d30;
+  color: #e9e8e7;
+  border: 1px solid #44484c;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lab-chip:hover {
+  border-color: #9b9fa0;
+}
+
+.lab-chip.on {
+  background: #ff5a00;
+  border-color: #ff5a00;
+  color: #111;
+  font-weight: bold;
+}
+
+.lab-chip.lab-inst {
+  border-left: 5px solid var(--inst);
+  min-width: 46px;
+}
+
+.lab-chip.lab-inst.on {
+  background: var(--inst);
+  border-color: var(--inst);
+}
+
+.lab-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  margin-top: 6px;
+}
+
+.lab-spatial-body {
+  display: flex;
+  gap: 20px;
+}
+
+.lab-spatial-views {
+  width: 520px;
+  flex: none;
+}
+
+.lab-top {
+  display: block;
+  width: 520px;
+  height: 520px;
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.lab-side {
+  display: block;
+  width: 520px;
+  height: 120px;
+  border-radius: 4px;
+  margin-top: 10px;
+}
+
+.lab-spatial-side {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.lab-section-title {
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lab-selected {
+  border-left: 4px solid var(--inst);
+  padding-left: 10px;
+}
+
+.lab-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--inst);
+}
+
+.lab-slider {
+  display: grid;
+  grid-template-columns: 44px 1fr 92px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.lab-slider input {
+  width: 100%;
+  accent-color: #ff5a00;
+}
+
+.lab-slider-value {
+  font-variant-numeric: tabular-nums;
+  color: #e9e8e7;
+}
+
+.lab-video {
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  position: absolute;
+  pointer-events: none;
+}

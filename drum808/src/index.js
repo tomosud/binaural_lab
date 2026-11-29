@@ -1,6 +1,7 @@
 // import global styles
 require("globalStyles/reset.css");
 require("globalStyles/main.css");
+require("lab/lab.css");
 
 // process.nextTick polyfill
 window.process = {

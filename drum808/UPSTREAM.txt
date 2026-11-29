@@ -18,3 +18,7 @@ binaural_lab での改変:
       （元のコンプレッサーは attack 5 ms の間にピークを通し、0 dBFS を超えていた）
   - src/lab/output.js: 楽器ごとの出口を空間化（../worklet/multi-binaural-processor.js、HRTF は ../hrtf と ../js/hrtf-loader.js）へつなぐ。
       HRTF の準備ができるまでと「空間化オフ」のときは、元と同じまん中の音（dry）で鳴らす
+  - src/lab/（追加）: instruments.js（楽器の名前と色）、spatialState.js（配置・プリセット・頭の向き）、
+      SpatialView.js（見下ろし図と配置の操作）、LabDock.js、lab.css
+  - src/layouts/app/index.js: パネルを上下中央の絶対配置から上詰めに変え、下に LabDock を追加
+  - src/index.js: lab/lab.css を読み込む

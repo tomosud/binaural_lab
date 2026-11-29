@@ -11,48 +11,12 @@
 // 制限のかかっていない音が一瞬でも出ることはない。
 
 import {
-  BASS_DRUM,
-  SNARE_DRUM,
-  LOW_CONGA_LOW_TOM,
-  MID_CONGA_MID_TOM,
-  HI_CONGA_HI_TOM,
-  CLAVES_RIMSHOT,
-  MARACAS_HANDCLAP,
-  COWBELL,
-  CYMBAL,
-  OPEN_HIHAT,
-  CLSD_HIHAT
-} from "store-constants";
+  DRUM_IDS,
+  getSpatialState,
+  subscribeSpatial
+} from "lab/spatialState";
 
-export const DRUM_IDS = [
-  BASS_DRUM,
-  SNARE_DRUM,
-  LOW_CONGA_LOW_TOM,
-  MID_CONGA_MID_TOM,
-  HI_CONGA_HI_TOM,
-  CLAVES_RIMSHOT,
-  MARACAS_HANDCLAP,
-  COWBELL,
-  CYMBAL,
-  OPEN_HIHAT,
-  CLSD_HIHAT
-];
-
-// 初期配置（メートル。x = 前, y = 左, z = 上。原点は聴く人の頭）。
-// ドラムセットの前に座ったような配置を基本に、パーカッションは周りに散らす。
-export const DEFAULT_POSITIONS = {
-  [BASS_DRUM]: { x: 1.0, y: 0.0, z: -0.5 },
-  [SNARE_DRUM]: { x: 0.7, y: 0.3, z: -0.3 },
-  [LOW_CONGA_LOW_TOM]: { x: 0.8, y: -0.6, z: -0.3 },
-  [MID_CONGA_MID_TOM]: { x: 1.0, y: -0.25, z: 0.0 },
-  [HI_CONGA_HI_TOM]: { x: 1.0, y: 0.15, z: 0.05 },
-  [CLAVES_RIMSHOT]: { x: 2.0, y: 1.8, z: 0.0 },
-  [MARACAS_HANDCLAP]: { x: -2.0, y: 0.0, z: 0.3 },
-  [COWBELL]: { x: 2.5, y: -2.5, z: 0.5 },
-  [CYMBAL]: { x: 1.1, y: -1.0, z: 0.8 },
-  [OPEN_HIHAT]: { x: 0.6, y: 0.7, z: 0.0 },
-  [CLSD_HIHAT]: { x: 0.6, y: 0.75, z: -0.05 }
-};
+export { DRUM_IDS };
 
 // 空間化したときの音量の補正（dB）。距離減衰で全体が小さくなる分を戻す（実測で決めた値）
 const WET_TRIM_DB = 0;
@@ -100,9 +64,7 @@ export function getLabOutput(audioCtx) {
       node: null,
       status: "loading", // loading | ready | error
       error: null,
-      enabled: true,
       hrtf: null,
-      positions: { ...DEFAULT_POSITIONS },
       stats: null,
       levels: null
     }
@@ -137,11 +99,6 @@ export function getLabOutput(audioCtx) {
 
   current = out;
   // 動作確認と今後の可視化用
-  out.api = {
-    setSpatialEnabled: enabled => setSpatialEnabled(out, enabled),
-    setSourcePosition: (id, pos) => setSourcePosition(out, id, pos),
-    setHead: head => setHead(out, head)
-  };
   window.__lab = out;
   return out;
 }
@@ -184,42 +141,39 @@ async function initSpatial(out) {
   node.port.postMessage({ type: "hrtf", data });
   out.spatial.hrtf = { label: item.label, meta };
   sendPositions(out);
+  sendHead(out);
   out.spatial.status = "ready";
   applySpatialMix(out);
+  subscribeSpatial((st, what) => {
+    if (what === "positions") sendPositions(out);
+    else if (what === "head") sendHead(out);
+    else if (what === "enabled") applySpatialMix(out);
+  });
 }
 
 function sendPositions(out) {
   const node = out.spatial.node;
   if (!node) return;
+  const { positions } = getSpatialState();
   node.port.postMessage({
     type: "params",
-    sources: DRUM_IDS.map((id, i) => ({ i, ...out.spatial.positions[id] }))
+    sources: DRUM_IDS.map((id, i) => ({ i, ...positions[id] }))
   });
 }
 
+function sendHead(out) {
+  const node = out.spatial.node;
+  if (!node) return;
+  const { head } = getSpatialState();
+  node.port.postMessage({ type: "params", head });
+}
+
 function applySpatialMix(out) {
-  const useWet = out.spatial.enabled && out.spatial.status === "ready";
+  const useWet = getSpatialState().enabled && out.spatial.status === "ready";
   const t = out.ctx.currentTime;
   const wetTarget = useWet ? Math.pow(10, WET_TRIM_DB / 20) : 0;
   out.wet.gain.setTargetAtTime(wetTarget, t, 0.02);
   out.dry.gain.setTargetAtTime(useWet ? 0 : 1, t, 0.02);
-}
-
-// 空間化のオン・オフ（オフ = 元の io-808 と同じまん中の音）
-export function setSpatialEnabled(out, enabled) {
-  out.spatial.enabled = enabled;
-  applySpatialMix(out);
-}
-
-// 楽器の位置（メートル）
-export function setSourcePosition(out, drumID, pos) {
-  out.spatial.positions[drumID] = { ...out.spatial.positions[drumID], ...pos };
-  sendPositions(out);
-}
-
-// 頭の向き（ラジアン。yaw は左向きが正）
-export function setHead(out, head) {
-  if (out.spatial.node) out.spatial.node.port.postMessage({ type: "params", head });
 }
 
 // 発音の通知（可視化用）。time は AudioContext の時刻
@@ -230,4 +184,9 @@ export function onTrigger(out, listener) {
 
 export function notifyTrigger(out, drumID, time, gain) {
   for (const listener of out.listeners) listener(drumID, time, gain);
+}
+
+// いま使っている出力（音声が始まる前は null）
+export function currentLabOutput() {
+  return current;
 }

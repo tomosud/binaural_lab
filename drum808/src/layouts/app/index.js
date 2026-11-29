@@ -11,6 +11,9 @@ import TopLeftSection from "layouts/topLeftSection";
 import TopRightSection from "layouts/topRightSection";
 import BottomSection from "layouts/bottomSection";
 
+// binaural_lab
+import LabDock from "lab/LabDock";
+
 // Components
 import Octicon from "react-octicon";
 import {
@@ -56,20 +59,15 @@ const styles = stylex.create({
   pageWrapper: {
     position: "relative",
     width: "100%",
-    height: "100%",
-    minWidth: APP_WIDTH + APP_PADDING,
-    minHeight: APP_HEIGHT + HEADER_HEIGHT + FOOTER_HEIGHT + APP_PADDING
+    minWidth: APP_WIDTH + APP_PADDING
   },
 
+  // binaural_lab: パネルの下に追加の画面を置くため、上下中央寄せの絶対配置をやめて上から順に並べる
   wrapper: {
-    position: "absolute",
+    position: "relative",
     width: APP_WIDTH,
     height: APP_HEIGHT + HEADER_HEIGHT + FOOTER_HEIGHT,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    margin: "auto",
+    margin: "20px auto 0",
     display: "flex",
     flexDirection: "column",
     alignItems: "center"
@@ -263,6 +261,7 @@ const AppLayout = React.memo(
             </div>
           </div>
         </div>
+        <LabDock />
       </div>
     );
   },
