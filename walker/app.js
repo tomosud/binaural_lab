@@ -902,7 +902,7 @@ function setupFootSource() {
   $('footRec').checked = S.footSource === 'recorded';
   $('footSyn').checked = S.footSource === 'synth';
   $('footCredit').textContent = has
-    ? '足音: 手元の録音を 1 歩ずつ切り出したもの（tools/slice-footsteps.py）と合成'
+    ? '足音: 効果音ラボの素材を 1 歩ずつ切り出したもの、および合成'
     : '足音: その場で合成（録音から切り出した足音はこの環境にありません）';
 }
 

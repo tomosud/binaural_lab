@@ -176,8 +176,8 @@ npm run build
 ### 足音
 
 - **録音から切り出した足音**: 連続した足音の録音（mp3）を `tools/slice-footsteps.py` で 1 歩ずつに切り分け、`walker/steps/` に置いたものです。
-  - 素材は第三者の効果音なので、git では管理していません。そのため GitHub Pages では使えません。
-  - 作るには次のコマンドを実行します（ffmpeg と numpy が必要です）。
+  - 元の録音は効果音ラボの素材です（フローリング・じゅうたん・アスファルト・土・草むらを歩く音）。切り出した結果を `walker/steps/` に入れてあるので、GitHub Pages でも鳴ります。
+  - 作り直すには次のコマンドを実行します（ffmpeg と numpy が必要です）。
 
     ```
     python tools/slice-footsteps.py <録音のあるフォルダ>
@@ -197,6 +197,7 @@ npm run build
 | io-808（Vincent Riemer） | 808 ドラムマシンの音源と画面 | MIT（`drum808/LICENSE.md`） | ソースとビルド結果を同梱（改変あり、`drum808/UPSTREAM.txt`） |
 | piper-plus 0.9.1 / onnxruntime-web 1.31.1 | Walker の日本語 TTS | MIT | ビルド結果を `walker/vendor/tts/` に同梱 |
 | つくよみちゃん（piper-plus 用 VITS モデル、非公式） | Walker の声 | モデルの利用規約に従う（クレジット「Piper Plus:つくよみちゃん」） | 同梱しない（実行時に HuggingFace から取得） |
+| 効果音ラボ | Walker の足音（録音） | 効果音ラボの利用規約に従う | 1 歩ずつに切り出したものを `walker/steps/` に同梱 |
 | MediaPipe Tasks Vision 1.2.3 と face_landmarker モデル（Google） | 頭部追跡 | Apache-2.0 | 同梱しない（実行時に CDN から読み込み） |
 
 ## 既知の制限

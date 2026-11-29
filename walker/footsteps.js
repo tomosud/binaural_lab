@@ -1,5 +1,5 @@
 // walker: 足音の素材。
-//   録音: tools/slice-footsteps.py が連続録音から 1 歩ずつ切り出した steps/*.wav（手元のみ。git には入れない）
+//   録音: tools/slice-footsteps.py が連続録音から 1 歩ずつ切り出した steps/*.wav（元の録音は効果音ラボの素材）
 //   合成: 録音が無いとき（GitHub Pages など）や聴き比べ用に、面ごとの足音をその場で作る
 // どちらも「1 歩 = モノラルの AudioBuffer 1 本」の配列を面ごとに返す。
 
