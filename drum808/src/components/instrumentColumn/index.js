@@ -9,6 +9,9 @@ import InstrumentLabel from "components/instrumentLabel";
 import DrumSwitch from "components/drumSwitch";
 import DrumKnob from "components/drumKnob";
 
+// binaural_lab
+import TriggerBar from "lab/TriggerBar";
+
 export const EMPTY_CONTROL = "EMPTY";
 
 const styles = stylex.create({
@@ -86,6 +89,9 @@ const InstrumentColumn = props => {
       <InstrumentLabel key={`${type}-label-1`} label={labels[1]} />
     );
   }
+
+  // binaural_lab: 楽器の色の帯（鳴ると光る）
+  labelComponents.push(<TriggerBar key={`${type}-lab-bar`} id={type} />);
 
   // create control section
   let controlComponents = [];

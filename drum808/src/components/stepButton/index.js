@@ -53,8 +53,19 @@ const StepButton = props => {
     onDrop,
     onDragExit,
     onDragEnter,
-    dropable = false
+    dropable = false,
+    ghost = []
   } = props;
+
+  // binaural_lab: 他の楽器が置かれている印（楽器の色の小さな点）
+  const ghostDots =
+    ghost.length > 0 ? (
+      <div className="lab-ghost" title="このステップに置かれている他の楽器">
+        {ghost.map((c, k) => (
+          <i key={k} style={{ background: c }} />
+        ))}
+      </div>
+    ) : null;
 
   const [over, setOver] = React.useState(false);
 
@@ -105,6 +116,7 @@ const StepButton = props => {
         onDragLeave={handleDragExit}
         onDragExit={handleDragExit}
         onDrop={handleDrop}
+        style={{ position: "relative" }}
       >
         <Button
           xstyle={[styles.button, toneStyles[tone], xstyle]}
@@ -112,18 +124,20 @@ const StepButton = props => {
         >
           <Light active={active} />
         </Button>
+        {ghostDots}
       </div>
     );
   }
 
   return (
-    <div {...stylex.props(styles.dragWrapper)}>
+    <div {...stylex.props(styles.dragWrapper)} style={{ position: "relative" }}>
       <Button
         xstyle={[styles.button, toneStyles[tone], xstyle]}
         onClick={onClick}
       >
         <Light active={active} />
       </Button>
+      {ghostDots}
     </div>
   );
 };

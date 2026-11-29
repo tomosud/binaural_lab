@@ -22,3 +22,7 @@ binaural_lab での改変:
       SpatialView.js（見下ろし図と配置の操作）、LabDock.js、lab.css
   - src/layouts/app/index.js: パネルを上下中央の絶対配置から上詰めに変え、下に LabDock を追加
   - src/index.js: lab/lab.css を読み込む
+  - src/lab/Overview.js, selectors.js, flash.js, TriggerBar.js（追加）: 全楽器の一覧、発音に合わせた光
+  - src/reducers/index.js: LAB_TOGGLE_STEP（一覧から任意の楽器・ステップを直接切り替える）を追加
+  - src/components/stepButton, layouts/bottomSection/connectedComponents.js: ステップボタンに他の楽器の色の点
+  - src/components/instrumentColumn: 楽器名の下に色の帯（鳴ると光る）

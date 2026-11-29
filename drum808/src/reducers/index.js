@@ -128,6 +128,13 @@ export default function(state, { type, payload }) {
       return stepClickReducer(state, payload);
     }
 
+    // binaural_lab: 全楽器の一覧から、任意の楽器・ステップを直接切り替える（payload = stepKey）
+    case "LAB_TOGGLE_STEP": {
+      return produce(state, draft => {
+        draft.steps[payload] = !state.steps[payload];
+      });
+    }
+
     case START_STOP_BUTTON_CLICK: {
       return produce(state, draft => {
         switch (state.selectedMode) {

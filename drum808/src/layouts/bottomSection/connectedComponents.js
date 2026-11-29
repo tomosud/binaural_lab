@@ -21,6 +21,14 @@ import PreScaleSwitch from "components/preScaleSwitch";
 import PartLights from "components/partLights";
 import StepButton from "components/stepButton";
 
+// binaural_lab
+import {
+  viewSelector as labViewSelector,
+  stepInstrumentsSelector as labStepInstrumentsSelector,
+  isEditMode
+} from "lab/selectors";
+import { INSTRUMENT_BY_ID } from "lab/instruments";
+
 // Selectors
 import StepButtonSelectorFactory from "selectors/stepButton";
 import basicVariationSelector from "selectors/variation";
@@ -130,6 +138,18 @@ for (let i = 0; i < 16; i++) {
   const ConnectedStepButton = props => {
     const active = useSelector(selector);
     const dropable = useSelector(state => state.clearDragging);
+    // binaural_lab: このステップに置かれている「選択中以外の楽器」の色（打ち込みのモードのときだけ）
+    const ghostKey = useSelector(state => {
+      const view = labViewSelector(state);
+      if (!isEditMode(view.mode)) return "";
+      return labStepInstrumentsSelector(state)[i]
+        .filter(id => id !== view.selectedInstrument)
+        .join(",");
+    });
+    const ghost = React.useMemo(
+      () => (ghostKey ? ghostKey.split(",").map(id => INSTRUMENT_BY_ID[Number(id)].color) : []),
+      [ghostKey]
+    );
 
     const dispatch = useDispatch();
     const onClick = React.useCallback(() => dispatch(onStepButtonClick(i)), [
@@ -149,6 +169,7 @@ for (let i = 0; i < 16; i++) {
       <StepButton
         {...props}
         active={active}
+        ghost={ghost}
         dropable={dropable}
         onClick={onClick}
         onDrop={onDrop}

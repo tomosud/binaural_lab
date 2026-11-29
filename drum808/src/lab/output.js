@@ -184,6 +184,20 @@ export function onTrigger(out, listener) {
 
 export function notifyTrigger(out, drumID, time, gain) {
   for (const listener of out.listeners) listener(drumID, time, gain);
+  for (const listener of globalTriggerListeners) listener(drumID, time, gain, out);
+}
+
+// 音声の開始前から登録できる発音の通知。listener(id, time, gain, out)
+const globalTriggerListeners = new Set();
+export function subscribeTriggers(listener) {
+  globalTriggerListeners.add(listener);
+  return () => globalTriggerListeners.delete(listener);
+}
+
+// 発音した音が耳に届く時刻（performance.now() の基準、ミリ秒）
+export function audibleAt(out, time) {
+  const lat = (out.ctx.outputLatency || out.ctx.baseLatency || 0) * 1000;
+  return performance.now() + (time - out.ctx.currentTime) * 1000 + lat;
 }
 
 // いま使っている出力（音声が始まる前は null）
