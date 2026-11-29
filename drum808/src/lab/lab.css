@@ -7,8 +7,9 @@
   gap: 16px;
   font-family: Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
   color: #e9e8e7;
-  -webkit-user-select: text;
-  user-select: text;
+  /* 808 のパネルと同じく文字は選択させない（つまみやドラッグの操作で文字が青く選択されるのを防ぐ） */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .lab-card {
@@ -607,4 +608,50 @@ button.lab-status-chip {
   padding: 4px 6px;
   margin: 2px 0 4px;
   border-radius: 6px;
+}
+
+/* 文字入力欄だけは選択できるように */
+input[type="text"],
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---- サンプルの選択 ---- */
+.lab-status-sample {
+  border-color: #3b8fd9;
+  color: #9fd0ff;
+}
+
+.lab-status-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 640px;
+  cursor: default;
+}
+
+.lab-status-samples button {
+  text-align: left;
+  font: inherit;
+  color: #e9e8e7;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.lab-status-samples button:hover {
+  border-color: #3b8fd9;
+  background: #24282c;
+}
+
+.lab-status-samples button .lab-muted {
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+.lab-status-next.info {
+  color: #9fd0ff;
 }

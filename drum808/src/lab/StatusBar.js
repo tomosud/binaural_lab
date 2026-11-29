@@ -1,22 +1,25 @@
 // binaural_lab: パネルの上の状態バー。いまのモード・16 個のボタンの役割・選択中の楽器・次にやることを 1 行で出す。
 // つまずきやすい操作をしたときは、短い吹き出し（警告色）で知らせる。
 import React from "react";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 
 import { MODE_FIRST_PART, MODE_SECOND_PART, MODE_MANUAL_PLAY } from "store-constants";
 import { guideFor, MODE_INFO } from "lab/guide";
 import { INSTRUMENT_BY_ID } from "lab/instruments";
 import { getBadgePref, setBadgePref, subscribeBadgePref } from "lab/prefs";
 import { openTutorial } from "lab/Tutorial";
+import { onStateLoad } from "actionCreators";
+import { SAMPLES, buildSampleState, hasAnySteps } from "lab/samples";
 
 const isPart = m => m === MODE_FIRST_PART || m === MODE_SECOND_PART;
 
 function useToast() {
   const [toast, setToast] = React.useState(null);
   const timer = React.useRef(null);
-  const show = React.useCallback(text => {
+  // info = true は警告ではないお知らせ（サンプルを読み込んだ等）
+  const show = React.useCallback((text, info = false) => {
     clearTimeout(timer.current);
-    setToast(text);
+    setToast({ text, info });
     timer.current = setTimeout(() => setToast(null), 5000);
   }, []);
   return [toast, show];
@@ -29,6 +32,31 @@ const StatusBar = () => {
   const [toast, showToast] = useToast();
   const [badges, setBadges] = React.useState(getBadgePref());
   const [showModes, setShowModes] = React.useState(false);
+  const [showSamples, setShowSamples] = React.useState(false);
+  const dispatch = useDispatch();
+
+  // サンプルを読み込む（いまのパターンは上書きされる）
+  const loadSample = async sample => {
+    setShowSamples(false);
+    if (hasAnySteps(state.steps) &&
+      !window.confirm(`サンプル「${sample.label}」を読み込みます。いま入っているパターンは上書きされます（残したいときは、先に左上の保存ボタンでファイルに保存してください）。`)) {
+      return;
+    }
+    let loaded;
+    if (sample.key === "song") {
+      const txt = await fetch("static/lab/example.json").then(r => r.text());
+      loaded = JSON.parse(txt.replace(/^﻿/, ""));
+    } else {
+      loaded = buildSampleState(sample);
+    }
+    dispatch(onStateLoad(loaded));
+    showToast(
+      sample.key === "song"
+        ? "曲の例を読み込みました。MODE を MANUAL PLAY にして START を押すと、パターンを切り替えながら鳴らせます（1st PART のままなら選んだパターンだけ）。"
+        : `「${sample.label}」をパターン 1 に読み込みました。START を押すと鳴ります。BASIC VARIATION を AB にすると、A と B を交互に鳴らします。`,
+      true
+    );
+  };
   React.useEffect(() => subscribeBadgePref(setBadges), []);
 
   // つまずきやすい操作の検出（前の状態との比較）
@@ -49,7 +77,8 @@ const StatusBar = () => {
   }, [state, showToast]);
 
   const inst = INSTRUMENT_BY_ID[state.selectedInstrumentTrack];
-  const warn = toast || g.warn;
+  const warn = (toast && !toast.info ? toast.text : null) || g.warn;
+  const info = toast && toast.info ? toast.text : null;
 
   return (
     <div className="lab-status">
@@ -66,6 +95,9 @@ const StatusBar = () => {
           </span>
         )}
         {g.patternLabel && <span className="lab-status-chip">{g.patternLabel}</span>}
+        <button className="lab-status-chip lab-status-sample" onClick={() => setShowSamples(v => !v)} title="すぐ鳴らせるリズムを読み込む">
+          ♪ サンプル ▾
+        </button>
         <button className="lab-status-chip lab-status-tut" onClick={() => openTutorial()}>
           ? チュートリアル
         </button>
@@ -74,10 +106,21 @@ const StatusBar = () => {
           手順の番号
         </label>
       </div>
-      <div className={`lab-status-next${warn ? " warn" : ""}`}>
-        {warn ? "⚠ " : "次に: "}
-        {warn || g.next}
+      <div className={`lab-status-next${warn ? " warn" : info ? " info" : ""}`}>
+        {warn ? "⚠ " : info ? "♪ " : "次に: "}
+        {warn || info || g.next}
       </div>
+      {showSamples && (
+        <div className="lab-status-modes lab-status-samples">
+          {[...SAMPLES, { key: "song", label: "曲の例（io-808 付属・12 パターン＋フィルイン）", desc: "MANUAL PLAY でパターンを切り替えながら鳴らす例", tempo: 111 }].map(s => (
+            <button key={s.key} type="button" onClick={() => loadSample(s)}>
+              <b>{s.label}</b>
+              <span className="lab-muted">（{s.tempo} BPM）{s.desc}</span>
+            </button>
+          ))}
+          <div className="lab-hint">読み込むと、いまのパターンは上書きされます。読み込んだら START を押すだけで鳴ります。</div>
+        </div>
+      )}
       {showModes && (
         <div className="lab-status-modes" onClick={() => setShowModes(false)}>
           {Object.entries(MODE_INFO).map(([m, info]) => (

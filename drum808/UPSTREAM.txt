@@ -35,3 +35,5 @@ binaural_lab での改変:
   - src/lab/output.js: 前方の補正（../js/front-cue.js の 7 kHz ノッチ）を HRTF に掛けてから空間化へ送る
   - src/lab/SpatialView.js: 頭部追跡を始めたら首振りの案内（../js/turn-guide.js）を出す
   - src/lab/output.js, SpatialView.js, lab.css: イヤホン EQ（../js/eq.js）を master と安全リミッターの間に入れ、選択欄を追加
+  - src/lab/samples.js（追加）, StatusBar.js: 状態バーに「サンプル」（6 種類のリズムと io-808 の曲の例をすぐ読み込める）
+  - src/lab/LabDock.js, lab.css: ページ全体で文字の選択を始めさせない（入力欄を除く）
