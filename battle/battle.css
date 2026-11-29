@@ -1,0 +1,21 @@
+:root {
+  --field: #e3e0cf;
+  --ring: #c0b89a;
+  --flash: #ff8a00;
+  --crater: #5b4a36;
+  --shell: #c92a2a;
+  --wave: #1971c2;
+  --gun: #2f9e44;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --field: #1f241d;
+    --ring: #3a4234;
+    --flash: #ffa94d;
+    --crater: #8a7356;
+    --shell: #ff6b6b;
+    --wave: #4dabf7;
+    --gun: #69db7c;
+  }
+}
+#view { background: var(--field); border-radius: 6px; }

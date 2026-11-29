@@ -121,6 +121,7 @@ class Source {
   constructor(N) {
     this.ring = new Float32Array(RING);
     this.pos = { x: 1, y: 0, z: 0 };
+    this.vel = { x: 0, y: 0, z: 0 }; // m/s。動く音源はここで位置を進める（ブロックごと）→ 伝搬遅延が滑らかに変わり、ドップラーが自然に出る
     this.gain = 1;
     this.direct = { L: new EarPath(N), R: new EarPath(N), key: '' };
     this.refl = [];
@@ -283,13 +284,16 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
         this.buildSpeakers();
       }
       if (msg.sources) {
-        // [{ i, x, y, z, gain }]
+        // [{ i, x, y, z, gain, vx, vy, vz }]（速度は省略すると今のまま）
         for (const u of msg.sources) {
           const s = this.sources[u.i];
           if (!s) continue;
           if (u.x !== undefined) s.pos.x = u.x;
           if (u.y !== undefined) s.pos.y = u.y;
           if (u.z !== undefined) s.pos.z = u.z;
+          if (u.vx !== undefined) s.vel.x = u.vx;
+          if (u.vy !== undefined) s.vel.y = u.vy;
+          if (u.vz !== undefined) s.vel.z = u.vz;
           if (u.gain !== undefined) s.gain = u.gain;
         }
       }
@@ -315,6 +319,7 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
       const s = new Source(d.N);
       if (old[i]) {
         s.pos = old[i].pos;
+        s.vel = old[i].vel;
         s.gain = old[i].gain;
         s.ring = old[i].ring;
       }
@@ -496,8 +501,14 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
     for (let k = 0; k < NSPK; k++) this.spkBus[k].fill(0);
     let active = 0;
 
+    const dtBlock = BLOCK / fs;
     for (let i = 0; i < n; i++) {
       const s = this.sources[i];
+      if (s.vel.x || s.vel.y || s.vel.z) {
+        s.pos.x += s.vel.x * dtBlock;
+        s.pos.y += s.vel.y * dtBlock;
+        s.pos.z += s.vel.z * dtBlock;
+      }
       if (s.quiet >= s.tail && s.tail > 0) {
         // 無音で、経路の尾も消えた: 計算しない（出力は 0）
         if (s.active) {
@@ -508,7 +519,21 @@ class MultiBinauralProcessor extends AudioWorkletProcessor {
       }
       s.active = true;
       active++;
-      this.renderSource(s, toHead, outL, outR, fs);
+      if (s.vel.x || s.vel.y || s.vel.z) {
+        // 動く音源: いま耳に届く音は、伝搬時間 τ だけ前の位置で出た音（τ = |p − vτ| / c を解く）。
+        // その位置で計算すると、音源が動くときのドップラー f0 / (1 − v_r / c) と方向の遅れが正しくなる
+        const p0 = s.pos, v = s.vel;
+        const pv = p0.x * v.x + p0.y * v.y + p0.z * v.z;
+        const pp = p0.x * p0.x + p0.y * p0.y + p0.z * p0.z;
+        const vv = v.x * v.x + v.y * v.y + v.z * v.z;
+        const c2 = C_SOUND * C_SOUND;
+        const tau = vv < c2 ? (-pv + Math.sqrt(pv * pv + (c2 - vv) * pp)) / (c2 - vv) : Math.sqrt(pp) / C_SOUND;
+        s.pos = { x: p0.x - v.x * tau, y: p0.y - v.y * tau, z: p0.z - v.z * tau };
+        this.renderSource(s, toHead, outL, outR, fs);
+        s.pos = p0;
+      } else {
+        this.renderSource(s, toHead, outL, outR, fs);
+      }
     }
     this.activeAcc += active;
 
