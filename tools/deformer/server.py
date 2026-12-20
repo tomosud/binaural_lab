@@ -268,7 +268,7 @@ class Handler(SimpleHTTPRequestHandler):
             query = parse_qs(urlsplit(self.path).query)
             length = int(query.get('length', ['30'])[0])
             engine = query.get('engine', ['local'])[0]
-            if length not in (0, 15, 30, 60) or engine not in ('local', 'download'):
+            if length not in (0, 4, 15, 30, 60) or engine not in ('local', 'download'):
                 raise ValueError('無効な処理設定です。')
             size = int(self.headers.get('Content-Length', 0))
             if not 0 < size <= MAX_UPLOAD:

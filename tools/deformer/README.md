@@ -18,7 +18,7 @@ python tools/deformer/server.py
 
 Hugging Face のアクセス承認を求められた場合は公式の [モデルページ](https://huggingface.co/facebook/DeFormer) で承認し、`hf auth login` を実行してください。Windowsではコマンドプロンプトで `.deformer-venv\Scripts\activate.bat` を使用できます。
 
-[http://127.0.0.1:8090/deformer/](http://127.0.0.1:8090/deformer/) を開き、YouTube URL または音声ファイルを指定します。15秒／30秒／60秒／全曲を選択できます。最初の分離は15秒で試すと待ち時間を抑えられます。YouTube URLの音声取得はローカルサーバーが必要です。Node.js があると最新の YouTube 取得方式も利用できます。
+[http://127.0.0.1:8090/deformer/](http://127.0.0.1:8090/deformer/) を開き、YouTube URL または音声ファイルを指定します。4秒／15秒／30秒／60秒／全曲を選択できます。最初の分離は4秒で試すと待ち時間を抑えられます。MacBook Neo（A18 Pro、8GB）では4秒窓1回の分割推論に約180秒かかりました。YouTube URLの音声取得はローカルサーバーが必要です。Node.js があると最新の YouTube 取得方式も利用できます。
 
 `--device auto` は CUDA、Apple MPS、CPU の順に選びます。必要に応じて `--device cpu` や `--device cuda` を指定できます。CPU/MPS はAttentionと各ステムのデコーダーを分割し、メモリ使用量を抑えます。入力は44.1kHzステレオ、モデルは4秒窓・50%重複で処理され、ステムの音量と位置を独立に操作できるモノラル音源へ変換します。
 
@@ -36,4 +36,4 @@ python tools/deformer/export_onnx.py deformer/models/deformer_s.pt
 
 ONNXモデルは DeFormer の原著者 Or Tal, Yossi Adi (Meta FAIR / Hebrew University of Jerusalem) の公開モデルを変換した派生物です。オリジナルの実装・重みと同じ [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) で公開します。[コード](https://github.com/facebookresearch/DeFormer)・[重み](https://huggingface.co/facebook/DeFormer)・[論文](https://arxiv.org/abs/2612.27220)。公式デモ音源は原著者の公開ページから読み込んでいます。
 
-YouTubeサンプルの楽曲は Scott Buckley (CC BY 4.0, [scottbuckley.com.au](https://www.scottbuckley.com.au/)) のものです。各URLは楽曲の公式YouTubeページを指します。
+YouTubeサンプルの楽曲は Scott Buckley (CC BY 4.0, [scottbuckley.com.au](https://www.scottbuckley.com.au/)) のもの、および Jonathan Coulton ([Creative Commons について](https://www.jonathancoulton.com/2008/11/18/joco-looks-back/)) のボーカル曲です。各URLは楽曲の公式YouTubeページを指します。

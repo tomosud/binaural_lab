@@ -22,6 +22,9 @@ const youtubeSamples = [
   ['Into The Unknown — Scott Buckley (管弦楽、打楽器)','6ypSAilccyQ'],
   ['Solace — Scott Buckley (ピアノ、マリンバ、弦楽器)','nTtln5hekqw'],
   ['Childhood — Scott Buckley (ピアノ、弦楽器)','0JhMDxp3LFA'],
+  ['Code Monkey — Jonathan Coulton (ボーカル、ロック)','AEBld6I_AKs'],
+  ['Skullcrusher Mountain — Jonathan Coulton (ボーカル、ギター)','mXLlnreBwOQ'],
+  ['Re: Your Brains — Jonathan Coulton (ボーカル、ロック)','8tmzjaN2DWc'],
 ];
 let examples = [], audio, initializing, worker, localAvailable = false, busy = false, operation = 0, aborter, activeJob, duration = 0;
 let playing = false, offset = 0, startAt = 0, sources = [], selected = null, drag = null;
