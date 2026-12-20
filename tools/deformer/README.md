@@ -24,7 +24,7 @@ Hugging Face のアクセス承認を求められた場合は公式の [モデ�
 
 ## GitHub Pages で ONNX / WebGPU
 
-[公開ページ](https://tomosud.github.io/binaural_lab/deformer/) を Chrome / Edge の WebGPU 対応環境で開きます。「音声ファイル」で音源を選び「分離する」を押すと、同じGitHub Pagesから30個のONNXグラフ（計約181 MiB）を自動取得して分離します。モデルの手動ダウンロードは不要です。公式デモ画面の「この曲をONNXで再分離」でも、4秒の公式ミックスを実際に解析できます。YouTubeの音声取得には上記のローカルサーバーが必要です。
+[公開ページ](https://tomosud.github.io/binaural_lab/deformer/) を Chrome / Edge の WebGPU 対応環境で開きます。「音声ファイル」で音源を選び「分離する」を押すと、同じGitHub Pagesから30個のONNXグラフ（計約181 MiB）を自動取得して分離します。モデルの手動ダウンロードは不要です。公式デモ画面の「この曲をONNXで再分離」でも、4秒の公式ミックスを実際に解析できます。YouTubeは、公開ページの「YouTubeを開く」で別タブを再生し、「タブ音声を取得・分離」でChromeの音声共有を許可するとブラウザ内だけで処理できます。URLからの直接取得は上記のローカルサーバーを使用します。
 
 ブラウザ版では、DeFormer-SのAttentionを独立した時間・周波数行とヘッド単位で分割し、デコーダーをステムごとに実行します。STFT、逆STFTと窓の重ね合わせもブラウザ内で行います。メモリ使用量を抑えますが、重い処理のためGPU性能に応じて時間がかかります。
 

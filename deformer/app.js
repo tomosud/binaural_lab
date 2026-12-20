@@ -1,3 +1,4 @@
+import { youtubeVideoURL, captureTabAudio } from './tab-audio.js';
 import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js';
 import { applyFrontCue } from '../js/front-cue.js';
 import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js';
@@ -203,7 +204,7 @@ async function api(path,options={}) {
   if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('ローカル分離サーバーを起動してください (tools/deformer/server.py)。');
   const data=await response.json();if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);return data;
 }
-function setBusy(value){busy=value;$('cancel').hidden=!value;for(const id of ['loadDemo','separateDemo','nextDemo','loadYoutube','loadFile'])$(id).disabled=value;}
+function setBusy(value){busy=value;$('cancel').hidden=!value;for(const id of ['loadDemo','separateDemo','nextDemo','loadYoutube','loadFile','openYoutube'])$(id).disabled=value;}
 async function run(action) {
   if(busy)return;const id=++operation;aborter=new AbortController();setBusy(true);
   try{await action(aborter.signal,id);}
@@ -248,7 +249,16 @@ async function separate(kind,signal,id){
   const engine=$('engine').value,length=$('length').value;const file=$('audioFile').files[0];const url=$('url').value.trim();
   if(kind==='file'&&!file)throw new Error('音声ファイルを選択してください。');if(kind==='youtube'&&!url)throw new Error('YouTube URLを入力してください。');
   if(kind==='file'&&engine==='onnx'){await browserSeparate(await file.arrayBuffer(),signal,id,file.name);return;}
-  if(!localServer)throw new Error('YouTubeの音声取得にはローカルサーバーが必要です。公開ページでは音声ファイルまたは公式デモを直接分離できます。');
+  if(kind==='youtube'&&!localServer){
+    const video=youtubeVideoURL(url);
+    stopPlayback();
+    const bytes=await captureTabAudio({seconds:Number(length),signal,onStatus:setStatus,onStopReady:stop=>{
+      $('captureStop').hidden=!stop;$('captureStop').onclick=stop;
+    }});
+    if(id!==operation)return;
+    await browserSeparate(bytes,signal,id,`YouTube共有タブ · ${new URL(video).searchParams.get('v')}`);return;
+  }
+  if(!localServer)throw new Error('音声ファイルの分離方式をブラウザ ONNXにしてください。');
   setStatus('ローカルサーバーへ接続中…',-1);
   const query=new URLSearchParams({length,engine:engine==='onnx'?'download':'local'});
   let job;
@@ -270,6 +280,9 @@ $('engine').addEventListener('change',engineChanged);
 api('health').then(data=>{localServer=true;localAvailable=data.ready;}).catch(()=>{}).finally(()=>{
   $('engine').querySelector('[value=local]').disabled=!localAvailable;
   $('localHint').hidden=localServer;
+  $('captureHint').hidden=localServer;
+  $('openYoutube').hidden=localServer;
+  $('loadYoutube').textContent=localServer?'分離する':'タブ音声を取得・分離';
   if(localAvailable){$('engine').value='local';engineChanged();}
 });
 $('loadDemo').onclick=()=>run(loadDemo);
@@ -280,6 +293,7 @@ $('separateDemo').onclick=()=>run(async(signal,id)=>{
   const bytes=await check(await fetch(new URL(e.mixture,demoBase),{signal})).arrayBuffer();
   await browserSeparate(bytes,signal,id,`ブラウザONNX · 公式 #${index+1}`,true);
 });$('nextDemo').onclick=()=>{if(examples.length){$('examples').value=(Number($('examples').value)+1)%examples.length;run(loadDemo);}};
+$('openYoutube').onclick=()=>{try{window.open(youtubeVideoURL($('url').value),'_blank','noopener');setStatus('YouTubeで再生し、このページに戻って音声を取り込んでください。');}catch{setStatus('YouTube動画のURLを入力してください。');}};
 $('loadYoutube').onclick=()=>run((s,i)=>separate('youtube',s,i));$('loadFile').onclick=()=>run((s,i)=>separate('file',s,i));
 $('cancel').onclick=()=>{++operation;aborter?.abort();worker?.terminate();worker=null;if(activeJob)api(`jobs/${activeJob}`,{method:'DELETE'}).catch(()=>{});activeJob=null;setBusy(false);setStatus('中止しました。');};
 $('play').onclick=()=>play().catch(e=>setStatus(`再生エラー: ${e.message}`));$('stop').onclick=()=>stopPlayback(true);
