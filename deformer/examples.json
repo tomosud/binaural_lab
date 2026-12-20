@@ -1,0 +1,517 @@
+[
+  {
+    "id": "example_f0fdf9b7",
+    "anchor": "ac_guitar",
+    "mixture": "audio/example_f0fdf9b7_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_f0fdf9b7_ac_guitar_ours.mp3",
+      "bass": "audio/example_f0fdf9b7_bass_ours.mp3",
+      "drums": "audio/example_f0fdf9b7_drums_ours.mp3",
+      "vocals": "audio/example_f0fdf9b7_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_bb22349f",
+    "anchor": "ac_guitar",
+    "mixture": "audio/example_bb22349f_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_bb22349f_ac_guitar_ours.mp3",
+      "bass": "audio/example_bb22349f_bass_ours.mp3",
+      "drums": "audio/example_bb22349f_drums_ours.mp3",
+      "piano": "audio/example_bb22349f_piano_ours.mp3"
+    }
+  },
+  {
+    "id": "example_e991d796",
+    "anchor": "keys",
+    "mixture": "audio/example_e991d796_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_e991d796_bass_ours.mp3",
+      "drums": "audio/example_e991d796_drums_ours.mp3",
+      "keys": "audio/example_e991d796_keys_ours.mp3",
+      "piano": "audio/example_e991d796_piano_ours.mp3"
+    }
+  },
+  {
+    "id": "example_a70129a2",
+    "anchor": "strings",
+    "mixture": "audio/example_a70129a2_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_a70129a2_ac_guitar_ours.mp3",
+      "bass": "audio/example_a70129a2_bass_ours.mp3",
+      "drums": "audio/example_a70129a2_drums_ours.mp3",
+      "strings": "audio/example_a70129a2_strings_ours.mp3"
+    }
+  },
+  {
+    "id": "example_3396fc1f",
+    "anchor": "piano",
+    "mixture": "audio/example_3396fc1f_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_3396fc1f_bass_ours.mp3",
+      "keys": "audio/example_3396fc1f_keys_ours.mp3",
+      "piano": "audio/example_3396fc1f_piano_ours.mp3",
+      "vocals": "audio/example_3396fc1f_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_cdf53c06",
+    "anchor": "keys",
+    "mixture": "audio/example_cdf53c06_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_cdf53c06_bass_ours.mp3",
+      "keys": "audio/example_cdf53c06_keys_ours.mp3",
+      "piano": "audio/example_cdf53c06_piano_ours.mp3",
+      "pitched_perc": "audio/example_cdf53c06_pitched_perc_ours.mp3"
+    }
+  },
+  {
+    "id": "example_09bc1378",
+    "anchor": "strings",
+    "mixture": "audio/example_09bc1378_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_09bc1378_ac_guitar_ours.mp3",
+      "bass": "audio/example_09bc1378_bass_ours.mp3",
+      "drums": "audio/example_09bc1378_drums_ours.mp3",
+      "strings": "audio/example_09bc1378_strings_ours.mp3"
+    }
+  },
+  {
+    "id": "example_c4e1294e",
+    "anchor": "wind",
+    "mixture": "audio/example_c4e1294e_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_c4e1294e_bass_ours.mp3",
+      "drums": "audio/example_c4e1294e_drums_ours.mp3",
+      "keys": "audio/example_c4e1294e_keys_ours.mp3",
+      "wind": "audio/example_c4e1294e_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_ed8d6247",
+    "anchor": "keys",
+    "mixture": "audio/example_ed8d6247_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_ed8d6247_bass_ours.mp3",
+      "drums": "audio/example_ed8d6247_drums_ours.mp3",
+      "keys": "audio/example_ed8d6247_keys_ours.mp3",
+      "vocals": "audio/example_ed8d6247_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_2feb7dfd",
+    "anchor": "ac_guitar",
+    "mixture": "audio/example_2feb7dfd_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_2feb7dfd_ac_guitar_ours.mp3",
+      "bass": "audio/example_2feb7dfd_bass_ours.mp3",
+      "drums": "audio/example_2feb7dfd_drums_ours.mp3",
+      "keys": "audio/example_2feb7dfd_keys_ours.mp3",
+      "vocals": "audio/example_2feb7dfd_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_7f36514d",
+    "anchor": "ac_guitar",
+    "mixture": "audio/example_7f36514d_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_7f36514d_ac_guitar_ours.mp3",
+      "bass": "audio/example_7f36514d_bass_ours.mp3",
+      "drums": "audio/example_7f36514d_drums_ours.mp3",
+      "piano": "audio/example_7f36514d_piano_ours.mp3"
+    }
+  },
+  {
+    "id": "example_f50492e4",
+    "anchor": "piano",
+    "mixture": "audio/example_f50492e4_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_f50492e4_bass_ours.mp3",
+      "drums": "audio/example_f50492e4_drums_ours.mp3",
+      "keys": "audio/example_f50492e4_keys_ours.mp3",
+      "piano": "audio/example_f50492e4_piano_ours.mp3"
+    }
+  },
+  {
+    "id": "example_ef68c82d",
+    "anchor": "e_guitar",
+    "mixture": "audio/example_ef68c82d_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_ef68c82d_ac_guitar_ours.mp3",
+      "bass": "audio/example_ef68c82d_bass_ours.mp3",
+      "drums": "audio/example_ef68c82d_drums_ours.mp3",
+      "e_guitar": "audio/example_ef68c82d_e_guitar_ours.mp3"
+    }
+  },
+  {
+    "id": "example_8e5728fb",
+    "anchor": "strings",
+    "mixture": "audio/example_8e5728fb_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_8e5728fb_bass_ours.mp3",
+      "drums": "audio/example_8e5728fb_drums_ours.mp3",
+      "strings": "audio/example_8e5728fb_strings_ours.mp3",
+      "vocals": "audio/example_8e5728fb_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_dedbbceb",
+    "anchor": "e_guitar",
+    "mixture": "audio/example_dedbbceb_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_dedbbceb_bass_ours.mp3",
+      "drums": "audio/example_dedbbceb_drums_ours.mp3",
+      "e_guitar": "audio/example_dedbbceb_e_guitar_ours.mp3",
+      "piano": "audio/example_dedbbceb_piano_ours.mp3"
+    }
+  },
+  {
+    "id": "example_a978e3b2",
+    "anchor": "e_guitar",
+    "mixture": "audio/example_a978e3b2_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_a978e3b2_ac_guitar_ours.mp3",
+      "bass": "audio/example_a978e3b2_bass_ours.mp3",
+      "drums": "audio/example_a978e3b2_drums_ours.mp3",
+      "e_guitar": "audio/example_a978e3b2_e_guitar_ours.mp3"
+    }
+  },
+  {
+    "id": "example_8050aae5",
+    "anchor": "sfx",
+    "mixture": "audio/example_8050aae5_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_8050aae5_ac_guitar_ours.mp3",
+      "bass": "audio/example_8050aae5_bass_ours.mp3",
+      "sfx": "audio/example_8050aae5_sfx_ours.mp3",
+      "strings": "audio/example_8050aae5_strings_ours.mp3"
+    }
+  },
+  {
+    "id": "example_4eb14181",
+    "anchor": "wind",
+    "mixture": "audio/example_4eb14181_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_4eb14181_bass_ours.mp3",
+      "keys": "audio/example_4eb14181_keys_ours.mp3",
+      "strings": "audio/example_4eb14181_strings_ours.mp3",
+      "wind": "audio/example_4eb14181_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_3a974cbc",
+    "anchor": "keys",
+    "mixture": "audio/example_3a974cbc_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_3a974cbc_bass_ours.mp3",
+      "drums": "audio/example_3a974cbc_drums_ours.mp3",
+      "keys": "audio/example_3a974cbc_keys_ours.mp3",
+      "sfx": "audio/example_3a974cbc_sfx_ours.mp3",
+      "vocals": "audio/example_3a974cbc_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_acc406dc",
+    "anchor": "sfx",
+    "mixture": "audio/example_acc406dc_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_acc406dc_bass_ours.mp3",
+      "keys": "audio/example_acc406dc_keys_ours.mp3",
+      "piano": "audio/example_acc406dc_piano_ours.mp3",
+      "sfx": "audio/example_acc406dc_sfx_ours.mp3"
+    }
+  },
+  {
+    "id": "example_192fd0d1",
+    "anchor": "keys",
+    "mixture": "audio/example_192fd0d1_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_192fd0d1_bass_ours.mp3",
+      "drums": "audio/example_192fd0d1_drums_ours.mp3",
+      "keys": "audio/example_192fd0d1_keys_ours.mp3",
+      "sfx": "audio/example_192fd0d1_sfx_ours.mp3"
+    }
+  },
+  {
+    "id": "example_29c00f29",
+    "anchor": "e_guitar",
+    "mixture": "audio/example_29c00f29_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_29c00f29_bass_ours.mp3",
+      "drums": "audio/example_29c00f29_drums_ours.mp3",
+      "e_guitar": "audio/example_29c00f29_e_guitar_ours.mp3",
+      "keys": "audio/example_29c00f29_keys_ours.mp3",
+      "wind": "audio/example_29c00f29_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_38c1cb8e",
+    "anchor": "sitar",
+    "mixture": "audio/example_38c1cb8e_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_38c1cb8e_bass_ours.mp3",
+      "drums": "audio/example_38c1cb8e_drums_ours.mp3",
+      "piano": "audio/example_38c1cb8e_piano_ours.mp3",
+      "sitar": "audio/example_38c1cb8e_sitar_ours.mp3",
+      "vocals": "audio/example_38c1cb8e_vocals_ours.mp3",
+      "wind": "audio/example_38c1cb8e_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_34cb227f",
+    "anchor": "sfx",
+    "mixture": "audio/example_34cb227f_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_34cb227f_bass_ours.mp3",
+      "keys": "audio/example_34cb227f_keys_ours.mp3",
+      "sfx": "audio/example_34cb227f_sfx_ours.mp3",
+      "vocals": "audio/example_34cb227f_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_08f2eecb",
+    "anchor": "pitched_perc",
+    "mixture": "audio/example_08f2eecb_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_08f2eecb_bass_ours.mp3",
+      "drums": "audio/example_08f2eecb_drums_ours.mp3",
+      "keys": "audio/example_08f2eecb_keys_ours.mp3",
+      "pitched_perc": "audio/example_08f2eecb_pitched_perc_ours.mp3"
+    }
+  },
+  {
+    "id": "example_66d44da2",
+    "anchor": "e_guitar",
+    "mixture": "audio/example_66d44da2_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_66d44da2_ac_guitar_ours.mp3",
+      "drums": "audio/example_66d44da2_drums_ours.mp3",
+      "e_guitar": "audio/example_66d44da2_e_guitar_ours.mp3",
+      "keys": "audio/example_66d44da2_keys_ours.mp3"
+    }
+  },
+  {
+    "id": "example_cd84ac4a",
+    "anchor": "pitched_perc",
+    "mixture": "audio/example_cd84ac4a_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_cd84ac4a_bass_ours.mp3",
+      "piano": "audio/example_cd84ac4a_piano_ours.mp3",
+      "pitched_perc": "audio/example_cd84ac4a_pitched_perc_ours.mp3",
+      "wind": "audio/example_cd84ac4a_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_d584c69f",
+    "anchor": "wind",
+    "mixture": "audio/example_d584c69f_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_d584c69f_bass_ours.mp3",
+      "drums": "audio/example_d584c69f_drums_ours.mp3",
+      "e_guitar": "audio/example_d584c69f_e_guitar_ours.mp3",
+      "strings": "audio/example_d584c69f_strings_ours.mp3",
+      "wind": "audio/example_d584c69f_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_65135cf2",
+    "anchor": "sitar",
+    "mixture": "audio/example_65135cf2_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_65135cf2_bass_ours.mp3",
+      "drums": "audio/example_65135cf2_drums_ours.mp3",
+      "e_guitar": "audio/example_65135cf2_e_guitar_ours.mp3",
+      "sitar": "audio/example_65135cf2_sitar_ours.mp3"
+    }
+  },
+  {
+    "id": "example_76f54aad",
+    "anchor": "piano",
+    "mixture": "audio/example_76f54aad_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_76f54aad_ac_guitar_ours.mp3",
+      "bass": "audio/example_76f54aad_bass_ours.mp3",
+      "drums": "audio/example_76f54aad_drums_ours.mp3",
+      "piano": "audio/example_76f54aad_piano_ours.mp3",
+      "vocals": "audio/example_76f54aad_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_fe79f6db",
+    "anchor": "strings",
+    "mixture": "audio/example_fe79f6db_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_fe79f6db_bass_ours.mp3",
+      "e_guitar": "audio/example_fe79f6db_e_guitar_ours.mp3",
+      "piano": "audio/example_fe79f6db_piano_ours.mp3",
+      "strings": "audio/example_fe79f6db_strings_ours.mp3"
+    }
+  },
+  {
+    "id": "example_75ef44c2",
+    "anchor": "sfx",
+    "mixture": "audio/example_75ef44c2_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_75ef44c2_bass_ours.mp3",
+      "drums": "audio/example_75ef44c2_drums_ours.mp3",
+      "keys": "audio/example_75ef44c2_keys_ours.mp3",
+      "piano": "audio/example_75ef44c2_piano_ours.mp3",
+      "sfx": "audio/example_75ef44c2_sfx_ours.mp3",
+      "strings": "audio/example_75ef44c2_strings_ours.mp3",
+      "vocals": "audio/example_75ef44c2_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_765cae94",
+    "anchor": "sitar",
+    "mixture": "audio/example_765cae94_mixture.mp3",
+    "stems": {
+      "drums": "audio/example_765cae94_drums_ours.mp3",
+      "sitar": "audio/example_765cae94_sitar_ours.mp3",
+      "strings": "audio/example_765cae94_strings_ours.mp3",
+      "vocals": "audio/example_765cae94_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_6f358f00",
+    "anchor": "piano",
+    "mixture": "audio/example_6f358f00_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_6f358f00_ac_guitar_ours.mp3",
+      "bass": "audio/example_6f358f00_bass_ours.mp3",
+      "keys": "audio/example_6f358f00_keys_ours.mp3",
+      "piano": "audio/example_6f358f00_piano_ours.mp3",
+      "sfx": "audio/example_6f358f00_sfx_ours.mp3"
+    }
+  },
+  {
+    "id": "example_be873703",
+    "anchor": "pitched_perc",
+    "mixture": "audio/example_be873703_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_be873703_ac_guitar_ours.mp3",
+      "bass": "audio/example_be873703_bass_ours.mp3",
+      "drums": "audio/example_be873703_drums_ours.mp3",
+      "piano": "audio/example_be873703_piano_ours.mp3",
+      "pitched_perc": "audio/example_be873703_pitched_perc_ours.mp3",
+      "strings": "audio/example_be873703_strings_ours.mp3",
+      "vocals": "audio/example_be873703_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_192b4f8d",
+    "anchor": "sfx",
+    "mixture": "audio/example_192b4f8d_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_192b4f8d_bass_ours.mp3",
+      "piano": "audio/example_192b4f8d_piano_ours.mp3",
+      "sfx": "audio/example_192b4f8d_sfx_ours.mp3",
+      "strings": "audio/example_192b4f8d_strings_ours.mp3"
+    }
+  },
+  {
+    "id": "example_a82a9907",
+    "anchor": "sitar",
+    "mixture": "audio/example_a82a9907_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_a82a9907_bass_ours.mp3",
+      "drums": "audio/example_a82a9907_drums_ours.mp3",
+      "keys": "audio/example_a82a9907_keys_ours.mp3",
+      "sitar": "audio/example_a82a9907_sitar_ours.mp3"
+    }
+  },
+  {
+    "id": "example_2726ffd4",
+    "anchor": "pitched_perc",
+    "mixture": "audio/example_2726ffd4_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_2726ffd4_bass_ours.mp3",
+      "piano": "audio/example_2726ffd4_piano_ours.mp3",
+      "pitched_perc": "audio/example_2726ffd4_pitched_perc_ours.mp3",
+      "wind": "audio/example_2726ffd4_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_2b085da7",
+    "anchor": "wind",
+    "mixture": "audio/example_2b085da7_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_2b085da7_bass_ours.mp3",
+      "drums": "audio/example_2b085da7_drums_ours.mp3",
+      "strings": "audio/example_2b085da7_strings_ours.mp3",
+      "wind": "audio/example_2b085da7_wind_ours.mp3"
+    }
+  },
+  {
+    "id": "example_fdd5b263",
+    "anchor": "ac_guitar",
+    "mixture": "audio/example_fdd5b263_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_fdd5b263_ac_guitar_ours.mp3",
+      "bass": "audio/example_fdd5b263_bass_ours.mp3",
+      "keys": "audio/example_fdd5b263_keys_ours.mp3",
+      "piano": "audio/example_fdd5b263_piano_ours.mp3"
+    }
+  },
+  {
+    "id": "example_a639c9fa",
+    "anchor": "pitched_perc",
+    "mixture": "audio/example_a639c9fa_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_a639c9fa_ac_guitar_ours.mp3",
+      "piano": "audio/example_a639c9fa_piano_ours.mp3",
+      "pitched_perc": "audio/example_a639c9fa_pitched_perc_ours.mp3",
+      "strings": "audio/example_a639c9fa_strings_ours.mp3"
+    }
+  },
+  {
+    "id": "example_81c9a906",
+    "anchor": "strings",
+    "mixture": "audio/example_81c9a906_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_81c9a906_bass_ours.mp3",
+      "drums": "audio/example_81c9a906_drums_ours.mp3",
+      "keys": "audio/example_81c9a906_keys_ours.mp3",
+      "sfx": "audio/example_81c9a906_sfx_ours.mp3",
+      "strings": "audio/example_81c9a906_strings_ours.mp3"
+    }
+  },
+  {
+    "id": "example_446b9c64",
+    "anchor": "sitar",
+    "mixture": "audio/example_446b9c64_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_446b9c64_bass_ours.mp3",
+      "drums": "audio/example_446b9c64_drums_ours.mp3",
+      "keys": "audio/example_446b9c64_keys_ours.mp3",
+      "sitar": "audio/example_446b9c64_sitar_ours.mp3",
+      "strings": "audio/example_446b9c64_strings_ours.mp3",
+      "vocals": "audio/example_446b9c64_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_187c3720",
+    "anchor": "piano",
+    "mixture": "audio/example_187c3720_mixture.mp3",
+    "stems": {
+      "bass": "audio/example_187c3720_bass_ours.mp3",
+      "drums": "audio/example_187c3720_drums_ours.mp3",
+      "keys": "audio/example_187c3720_keys_ours.mp3",
+      "piano": "audio/example_187c3720_piano_ours.mp3",
+      "pitched_perc": "audio/example_187c3720_pitched_perc_ours.mp3",
+      "vocals": "audio/example_187c3720_vocals_ours.mp3"
+    }
+  },
+  {
+    "id": "example_2a99892e",
+    "anchor": "wind",
+    "mixture": "audio/example_2a99892e_mixture.mp3",
+    "stems": {
+      "ac_guitar": "audio/example_2a99892e_ac_guitar_ours.mp3",
+      "bass": "audio/example_2a99892e_bass_ours.mp3",
+      "e_guitar": "audio/example_2a99892e_e_guitar_ours.mp3",
+      "keys": "audio/example_2a99892e_keys_ours.mp3",
+      "wind": "audio/example_2a99892e_wind_ours.mp3"
+    }
+  }
+]

@@ -10,3 +10,8 @@ drum808/dist/
 
 # Walker: TTS ビルド用の node_modules
 tools/walker-tts/node_modules/
+
+# DeFormer: local checkpoint / generated model and Python environment
+/deformer/models/
+/.deformer-venv/
+__pycache__/
