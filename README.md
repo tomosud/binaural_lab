@@ -19,7 +19,7 @@
 
 蚊が飛び回り、つくよみちゃんが出てくる Mosquito は http://127.0.0.1:8090/mosquito/ で開けます（下の「Mosquito」を参照）。
 
-DeFormer（12種類の楽器・声に分離して空間配置）は http://127.0.0.1:8090/deformer/ で開けます。公式サンプル45例はそのまま再生でき、YouTubeや音声ファイルの分離は [DeFormer のセットアップ](tools/deformer/README.md) を参照してください。
+DeFormer（12種類の楽器・声に分離して空間配置）は http://127.0.0.1:8090/deformer/ で開けます。公式サンプル45例はそのまま再生でき、[GitHub Pages版](https://tomosud.github.io/binaural_lab/deformer/) では分割ONNXを自動取得して音声ファイルを分離できます。YouTubeの音声取得は [DeFormer のセットアップ](tools/deformer/README.md) を参照してください。
 
 推奨ブラウザは Chrome / Edge です。頭部追跡にはカメラの許可とネット接続（MediaPipe を CDN から読み込むため）が必要です。
 

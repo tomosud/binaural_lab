@@ -26,7 +26,7 @@ const youtubeSamples = [
   ['Skullcrusher Mountain — Jonathan Coulton (ボーカル、ギター)','mXLlnreBwOQ'],
   ['Re: Your Brains — Jonathan Coulton (ボーカル、ロック)','8tmzjaN2DWc'],
 ];
-let examples = [], audio, initializing, worker, localAvailable = false, busy = false, operation = 0, aborter, activeJob, duration = 0;
+let examples = [], audio, initializing, worker, localAvailable = false, localServer = false, busy = false, operation = 0, aborter, activeJob, duration = 0;
 let playing = false, offset = 0, startAt = 0, sources = [], selected = null, drag = null;
 const DEG = Math.PI / 180;
 const limit = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -203,7 +203,7 @@ async function api(path,options={}) {
   if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('ローカル分離サーバーを起動してください (tools/deformer/server.py)。');
   const data=await response.json();if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);return data;
 }
-function setBusy(value){busy=value;$('cancel').hidden=!value;for(const id of ['loadDemo','nextDemo','loadYoutube','loadFile'])$(id).disabled=value;}
+function setBusy(value){busy=value;$('cancel').hidden=!value;for(const id of ['loadDemo','separateDemo','nextDemo','loadYoutube','loadFile'])$(id).disabled=value;}
 async function run(action) {
   if(busy)return;const id=++operation;aborter=new AbortController();setBusy(true);
   try{await action(aborter.signal,id);}
@@ -227,16 +227,14 @@ async function waitJob(job,signal,id){
     await new Promise(resolve=>setTimeout(resolve,1000));
   }
 }
-async function browserSeparate(bytes,signal,id,title){
-  const modelFile=$('model').files[0];
-  const defaultModel=new URL('deformer/models/deformer.onnx',base).href;
-  if(!modelFile&&!localAvailable)throw new Error('ONNXモデルをダウンロードし、モデルファイルを選択してください。');
+async function browserSeparate(bytes,signal,id,title,forceDefault=false){
+  const modelFile=forceDefault?null:$('model').files[0];
   setStatus('音声を44.1 kHzに変換中…',-1);
   const buffer=await decode(bytes,44100),seconds=Number($('length').value)||buffer.duration;
   const n=Math.min(buffer.length,Math.floor(seconds*44100));
   const left=buffer.getChannelData(0).slice(0,n),right=buffer.getChannelData(Math.min(buffer.numberOfChannels-1,1)).slice(0,n);
   worker=new Worker(new URL('onnx-worker.js',import.meta.url),{type:'module'});
-  const model=modelFile?await modelFile.arrayBuffer():defaultModel;
+  const model=modelFile?await modelFile.arrayBuffer():null;
   const result=await new Promise((resolve,reject)=>{
     worker.onmessage=({data})=>{if(data.type==='progress')setStatus(data.message,data.progress);else if(data.type==='done')resolve(data);else if(data.type==='error')reject(new Error(data.message));};
     worker.onerror=e=>reject(new Error(e.message));signal.addEventListener('abort',()=>reject(new DOMException('中止','AbortError')),{once:true});
@@ -250,6 +248,7 @@ async function separate(kind,signal,id){
   const engine=$('engine').value,length=$('length').value;const file=$('audioFile').files[0];const url=$('url').value.trim();
   if(kind==='file'&&!file)throw new Error('音声ファイルを選択してください。');if(kind==='youtube'&&!url)throw new Error('YouTube URLを入力してください。');
   if(kind==='file'&&engine==='onnx'){await browserSeparate(await file.arrayBuffer(),signal,id,file.name);return;}
+  if(!localServer)throw new Error('YouTubeの音声取得にはローカルサーバーが必要です。公開ページでは音声ファイルまたは公式デモを直接分離できます。');
   setStatus('ローカルサーバーへ接続中…',-1);
   const query=new URLSearchParams({length,engine:engine==='onnx'?'download':'local'});
   let job;
@@ -266,9 +265,21 @@ for(const button of document.querySelectorAll('[data-tab]'))button.addEventListe
 for(const [name,id] of youtubeSamples)$('youtubeExamples').add(new Option(name,`https://www.youtube.com/watch?v=${id}`));
 $('youtubeExamples').addEventListener('change',()=>{$('url').value=$('youtubeExamples').value;});
 function engineChanged(){$('modelField').hidden=$('engine').value!=='onnx';}
+$('engine').value='onnx';engineChanged();
 $('engine').addEventListener('change',engineChanged);
-api('health').then(data=>{localAvailable=data.ready;}).catch(()=>{}).finally(()=>{if(!localAvailable){$('engine').value='onnx';engineChanged();}});
-$('loadDemo').onclick=()=>run(loadDemo);$('nextDemo').onclick=()=>{if(examples.length){$('examples').value=(Number($('examples').value)+1)%examples.length;run(loadDemo);}};
+api('health').then(data=>{localServer=true;localAvailable=data.ready;}).catch(()=>{}).finally(()=>{
+  $('engine').querySelector('[value=local]').disabled=!localAvailable;
+  $('localHint').hidden=localServer;
+  if(localAvailable){$('engine').value='local';engineChanged();}
+});
+$('loadDemo').onclick=()=>run(loadDemo);
+$('separateDemo').onclick=()=>run(async(signal,id)=>{
+  const index=Number($('examples').value),e=examples[index];
+  if(!e)throw new Error('公式サンプルを選択してください。');
+  setStatus('公式のミックス音源を取得中…',-1);
+  const bytes=await check(await fetch(new URL(e.mixture,demoBase),{signal})).arrayBuffer();
+  await browserSeparate(bytes,signal,id,`ブラウザONNX · 公式 #${index+1}`,true);
+});$('nextDemo').onclick=()=>{if(examples.length){$('examples').value=(Number($('examples').value)+1)%examples.length;run(loadDemo);}};
 $('loadYoutube').onclick=()=>run((s,i)=>separate('youtube',s,i));$('loadFile').onclick=()=>run((s,i)=>separate('file',s,i));
 $('cancel').onclick=()=>{++operation;aborter?.abort();worker?.terminate();worker=null;if(activeJob)api(`jobs/${activeJob}`,{method:'DELETE'}).catch(()=>{});activeJob=null;setBusy(false);setStatus('中止しました。');};
 $('play').onclick=()=>play().catch(e=>setStatus(`再生エラー: ${e.message}`));$('stop').onclick=()=>stopPlayback(true);

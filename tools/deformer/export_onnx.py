@@ -54,11 +54,11 @@ def fused_attention(q, k, v, attn_mask=None, dropout_p: float=0., is_causal: boo
     return op.Transpose(op.Reshape(result, op.Constant(value_ints=[b, length, heads, width])), perm=[0, 2, 1, 3])
 
 
-def export_model(model, inputs, output, names, output_names):
+def export_model(model, inputs, output, names, output_names, *, attention=fused_attention):
     register_attention_schema()
     torch.onnx.export(model.eval(), inputs, str(output), dynamo=True, opset_version=18,
                       external_data=False, input_names=names, output_names=output_names,
-                      custom_translation_table={torch.ops.aten.scaled_dot_product_attention.default: fused_attention},
+                      custom_translation_table={torch.ops.aten.scaled_dot_product_attention.default: attention},
                       optimize=True)
     onnx.checker.check_model(str(output))
 
