@@ -1,12 +1,12 @@
 // Spatial Stems: ブラウザだけで音楽を楽器に分け、立体音響で鳴らす。
 // 分離は separator-worker.js、再生は stem-player.js（どちらも 44.1 kHz）が受け持つ。
-import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=a98e2c0f5d';
-import { PlayerLink, Video } from './youtube.js?v=a98e2c0f5d';
-import { Waves, RATE, BIN } from './waves.js?v=a98e2c0f5d';
-import { PARAMS, PRESETS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=a98e2c0f5d';
-import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=a98e2c0f5d';
-import { applyFrontCue } from '../js/front-cue.js?v=a98e2c0f5d';
-import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=a98e2c0f5d';
+import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=15adb6728f';
+import { PlayerLink, Video } from './youtube.js?v=15adb6728f';
+import { Waves, RATE, BIN } from './waves.js?v=15adb6728f';
+import { PARAMS, PRESETS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=15adb6728f';
+import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=15adb6728f';
+import { applyFrontCue } from '../js/front-cue.js?v=15adb6728f';
+import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=15adb6728f';
 
 const $ = id => document.getElementById(id);
 const base = new URL('../', import.meta.url);
@@ -51,8 +51,8 @@ let examples = [], audio, initializing, worker, selected = null, drag = null;
 // 1 回の読み込みの状態。avail: 分離できた長さ, total: 曲の長さ（取り込み中は 0）, expect: 分かっていれば全体の長さ
 let session = null, sessionId = 0;
 const play = { pos: 0, at: 0, on: false, starved: false };
-// どのパートを鳴らすか。only: 選んだものだけ、except: 選んだもの以外。null なら全部
-let focus = null;
+// 「これだけ」「これ以外」を押す前の組み合わせ（ミュート中のパート）。もう一度押すと戻る
+let before = null;
 
 /* ---------------- 音の配置 ---------------- */
 function layout(kind) {
@@ -73,7 +73,7 @@ function layout(kind) {
 function makeTrack(t) {
   const row = document.createElement('div'); row.className = 'track'; row.dataset.id = t.id; row.style.setProperty('--c', t.color);
   row.innerHTML = `<div class="head"><span class="dot"></span><span class="name">${t.name}</span>
-    <button class="only" aria-pressed="false" title="このパートだけ鳴らす（もう一度押すと全部に戻る。Ctrl を押しながらで追加）">これだけ</button><button class="except" aria-pressed="false" title="このパート以外を鳴らす（もう一度押すと全部に戻る。Ctrl を押しながらで追加）">これ以外</button><button class="mute" aria-label="${t.name} ミュート" title="ミュート" aria-pressed="false">M</button><button class="fx" aria-expanded="false" aria-pressed="false" title="エフェクト">FX</button>
+    <button class="only" aria-pressed="false" title="このパートだけ鳴らす（もう一度押すと元の組み合わせに戻る）">これだけ</button><button class="except" aria-pressed="false" title="このパート以外を鳴らす（もう一度押すと元の組み合わせに戻る）">これ以外</button><button class="mute" aria-label="${t.name} ミュート" title="ミュート" aria-pressed="false">M</button><button class="fx" aria-expanded="false" aria-pressed="false" title="エフェクト">FX</button>
     <input class="gain" type="range" min="-40" max="12" value="0" aria-label="${t.name} 音量"><output class="db">0 dB</output></div>
     <canvas class="wave" aria-label="${t.name} の波形"></canvas>
     <label class="height">高さ <input type="range" min="-1" max="2" step="0.1" value="0" aria-label="${t.name} 高さ"><output>0 m</output><span class="position"></span></label>
@@ -81,24 +81,42 @@ function makeTrack(t) {
     <div class="params">${PARAMS.map(([id, name, min, max, step]) => `<label>${name}<input type="range" data-param="${id}" min="${min}" max="${max}" step="${step}" aria-label="${t.name} ${name}"><output></output></label>`).join('')}</div></div>`;
   t.row = row; t.dot = row.querySelector('.dot'); t.canvas = row.querySelector('.wave');
   row.querySelector('.name').addEventListener('click', () => { selected = selected === t ? null : t; draw(); syncTracks(); });
-  row.querySelector('.mute').addEventListener('click', () => { t.mute = !t.mute; mixChanged(); });
-  for (const mode of ['only', 'except']) row.querySelector(`.${mode}`).addEventListener('click', e => setFocus(mode, t, e.ctrlKey || e.metaKey || e.shiftKey));
+  row.querySelector('.mute').addEventListener('click', () => toggle(t));
+  for (const mode of ['only', 'except']) row.querySelector(`.${mode}`).addEventListener('click', () => isolate(mode, t));
   row.querySelector('.gain').addEventListener('input', e => { t.db = Number(e.target.value); syncTracks(); updateMix(); });
   row.querySelector('.height input').addEventListener('input', e => { t.z = Number(e.target.value); syncTracks(); updateMix(); draw(); });
   row.querySelector('.fx').addEventListener('click', () => { const box = row.querySelector('.effects'); box.hidden = !box.hidden; syncTracks(); });
   for (const b of row.querySelectorAll('[data-preset]')) b.addEventListener('click', () => setEffect(t, { ...NEUTRAL, ...PRESETS[b.dataset.preset] }));
   for (const i of row.querySelectorAll('[data-param]')) i.addEventListener('input', () => setEffect(t, { ...t.fx, [i.dataset.param]: Number(i.value) }));
   $('tracks').append(row);
+  // 上に並べる押しボタン。押すたびにオン・オフし、押したままなぞると同じ状態にそろえる
+  const chip = t.chip = document.createElement('button'); chip.className = 'chip'; chip.style.setProperty('--c', t.color); chip.dataset.chip = t.id;
+  chip.innerHTML = `<i></i><span>${t.name}</span>`; $('chips').append(chip);
 }
 function setEffect(t, fx) { t.fx = fx; audio?.effects[t.i].set(fx); syncTracks(); updateMix(); }
-/** 「これだけ」「これ以外」。同じものをもう一度押すと全部に戻る。add: 選択に足す・外す */
-function setFocus(mode, t, add = false) {
-  const same = focus?.mode === mode, ids = new Set(add && same ? focus.ids : []);
-  if (same && focus.ids.has(t) && (add || focus.ids.size === 1)) ids.delete(t); else ids.add(t);
-  focus = ids.size ? { mode, ids } : null; mixChanged();
+// パートのオン・オフはすべてここを通す。muted(t) が true のパートを消す
+function choose(muted, keep = false) { if (!keep) before = null; const next = tracks.map(muted); tracks.forEach((t, i) => { t.mute = next[i]; }); mixChanged(); }
+/** 1 つだけ切り替える。自分で選んだパートは、あとで小さな音とみなされても一覧に残す */
+const toggle = (t, mute = !t.mute) => { t.picked = true; choose(x => x === t ? mute : x.mute); };
+const isOnly = t => tracks.every(x => x.mute === (x !== t)), isExcept = t => tracks.every(x => x.mute === (x === t));
+/** 「これだけ」「これ以外」。もう一度押すと、押す前の組み合わせに戻る */
+function isolate(mode, t) {
+  t.picked = true;
+  if (mode === 'only' ? isOnly(t) : isExcept(t)) { const back = before; choose(x => back ? back.has(x) : false); return; }
+  if (!before) before = new Set(tracks.filter(x => x.mute));
+  choose(x => (x === t) === (mode === 'except'), true);
+}
+const setAll = muted => choose(() => muted);
+{ // なぞって切り替え
+  let paint = null; const box = $('chips'), at = e => byId[document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-chip]')?.dataset.chip];
+  const put = t => { if (t && t.heard && t.mute !== paint) toggle(t, paint); };
+  box.addEventListener('pointerdown', e => { const t = at(e); if (e.button || !t) return; paint = !t.mute; box.setPointerCapture(e.pointerId); put(t); });
+  box.addEventListener('pointermove', e => { if (paint !== null) put(at(e)); });
+  for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => { paint = null; });
+  box.addEventListener('click', e => { if (e.detail === 0) { const t = byId[e.target.closest('[data-chip]')?.dataset.chip]; if (t) toggle(t); } }); // キーボードの Enter
 }
 const mixChanged = () => { syncTracks(); updateMix(); draw(); waves.key = ''; };
-const audible = t => !t.mute && (!focus || focus.ids.has(t) === (focus.mode === 'only'));
+const audible = t => !t.mute;
 function syncTracks() {
   const hide = $('hideQuiet').checked, quiet = tracks.filter(t => !t.heard), ready = !!session?.avail;
   for (const t of tracks) {
@@ -107,7 +125,7 @@ function syncTracks() {
     row.classList.toggle('selected', t === selected); row.classList.toggle('muted', !audible(t));
     row.querySelectorAll('button,input').forEach(el => { el.disabled = !t.heard; });
     q('.mute').setAttribute('aria-pressed', String(t.mute));
-    for (const mode of ['only', 'except']) q(`.${mode}`).setAttribute('aria-pressed', String(focus?.mode === mode && focus.ids.has(t)));
+    for (const mode of ['only', 'except']) q(`.${mode}`).setAttribute('aria-pressed', String(ready && (mode === 'only' ? isOnly(t) : isExcept(t))));
     q('.fx').setAttribute('aria-pressed', String(!isNeutral(t.fx))); q('.fx').setAttribute('aria-expanded', String(!q('.effects').hidden));
     q('.gain').value = t.db; q('.db').textContent = `${t.db} dB`;
     q('.height input').value = t.z; q('.height output').textContent = `${t.z.toFixed(1)} m`;
@@ -121,9 +139,11 @@ function syncTracks() {
   $('quiet').hidden = !(ready && hide && quiet.length);
   $('quiet').textContent = `ほとんど鳴っていない: ${quiet.map(t => t.name).join('、')}`;
   $('timeline').hidden = !ready;
-  const list = focus && [...focus.ids].map(t => t.name).join('・');
-  $('playing').textContent = !focus ? '全パート' : focus.mode === 'only' ? `${list} だけ` : `${list} 以外`;
-  $('allParts').disabled = !focus && !tracks.some(t => t.mute);
+  const heard = tracks.filter(t => t.heard), on = heard.filter(t => !t.mute), off = heard.filter(t => t.mute);
+  heard.forEach((t, i) => { t.chip.title = `${t.name}（${i + 1} キーでオン・オフ）`; t.chip.querySelector('i').textContent = i < 9 ? i + 1 : ''; });
+  for (const t of tracks) { t.chip.hidden = !t.heard; t.chip.setAttribute('aria-pressed', String(!t.mute)); }
+  $('playing').textContent = !off.length ? '全部' : !on.length ? '下から選んでください' : off.length === 1 ? `${off[0].name} 以外` : on.map(t => t.name).join('・');
+  $('allOn').disabled = !tracks.some(t => t.mute); $('allOff').disabled = tracks.every(t => t.mute);
 }
 const length = () => session ? Math.max(session.total || session.expect, session.avail) : 0;
 // 再生位置の知らせは 1 秒に 30 回なので、間は時計で補ってなめらかに流す
@@ -268,10 +288,10 @@ setInterval(() => { if (session?.video && session.avail) video.sync(videoTime(se
 /* ---------------- 分離した音の受け取り ---------------- */
 function newSession(title, { expect = 0, live = false, videoId: id = '' } = {}) {
   endSession();
-  focus = null; video.show(id).catch(e => setStatus(e.message));
+  before = null; video.show(id).catch(e => setStatus(e.message));
   session = { id: ++sessionId, title, expect, live, video: id, avail: 0, total: 0, started: false, loud: 0, rate: 0 };
   Object.assign(play, { pos: 0, from: 0, on: false, starved: false }); showPlay();
-  for (const t of tracks) Object.assign(t, { heard: false, level: 0, mute: false, bars: new Uint8Array(3000), top: 0, rms: 0 });
+  for (const t of tracks) Object.assign(t, { heard: false, picked: false, level: 0, mute: false, bars: new Uint8Array(3000), top: 0, rms: 0 });
   send({ type: 'clear' }); send({ type: 'loop', loop: $('loop').checked }); audio?.renderer.port.postMessage({ type: 'reset' });
   $('title').textContent = title; $('speed').textContent = '';
   for (const id of ['play', 'stop', 'seek']) $(id).disabled = true;
@@ -290,8 +310,8 @@ function addChunk(s, { start, length, stems, peaks, rms }) {
   let changed = !s.avail;
   tracks.forEach((t, i) => {
     t.rms = Math.max(t.rms, rms[i]);
-    // 静かな前奏のかすかな音で選ばれた楽器は、曲が大きくなったら外す（操作した楽器は残す）
-    const heard = t.rms > Math.max(1e-3, s.loud * .056) || t.heard && (t.mute || focus?.ids.has(t));
+    // 静かな前奏のかすかな音で選ばれた楽器は、曲が大きくなったら外す
+    const heard = t.rms > Math.max(1e-3, s.loud * .056) || t.picked;
     if (heard !== t.heard) { t.heard = heard; changed = true; if (!heard && selected === t) selected = null; }
     const at = Math.round(start / BIN), need = at + Math.ceil(length / BIN);
     if (t.bars.length < need) { const old = t.bars; t.bars = new Uint8Array(need * 2); t.bars.set(old); }
@@ -495,15 +515,16 @@ $('seek').addEventListener('input', () => seek(Number($('seek').value)));
 $('loop').onchange = () => send({ type: 'loop', loop: $('loop').checked });
 $('hideQuiet').onchange = syncTracks;
 $('stageLayout').onclick = () => layout('stage'); $('circleLayout').onclick = () => layout('circle'); $('randomLayout').onclick = () => layout('random');
-$('resetMix').onclick = () => { for (const t of tracks) Object.assign(t, { mute: false, db: 0 }), setEffect(t, { ...NEUTRAL }); focus = null; mixChanged(); };
-$('allParts').onclick = () => { focus = null; for (const t of tracks) t.mute = false; mixChanged(); };
+$('resetMix').onclick = () => { for (const t of tracks) Object.assign(t, { mute: false, db: 0 }), setEffect(t, { ...NEUTRAL }); setAll(false); };
+$('allOn').onclick = () => setAll(false); $('allOff').onclick = () => setAll(true); $('invert').onclick = () => choose(t => !t.mute);
 $('zoom').onchange = () => { waves.seconds = Number($('zoom').value); };
-// 0: 全部、1〜9: 上から何番目のパートだけ、Shift を足すと「それ以外」、スペース: 再生と一時停止
+// 1〜9: そのパートのオン・オフ、Shift を足すと「これだけ」、0: 全部オン、-: 全部オフ、スペース: 再生と一時停止
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input:not([type=range]):not([type=checkbox]),select,textarea')) return;
   const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
-  if (n === '0') $('allParts').click();
-  else if (n) { const t = tracks.filter(x => x.heard)[n - 1]; if (t) setFocus(e.shiftKey ? 'except' : 'only', t); }
+  if (n === '0') setAll(false);
+  else if (e.code === 'Minus' || e.code === 'NumpadSubtract') setAll(true);
+  else if (n) { const t = tracks.filter(x => x.heard)[n - 1]; if (t) { if (e.shiftKey) isolate('only', t); else toggle(t); } }
   else if (e.code === 'Space' && !e.target.closest('button,summary,[type=checkbox]')) $('play').click(); else return;
   e.preventDefault();
 });

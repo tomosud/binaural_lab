@@ -1,6 +1,6 @@
 // YouTube の再生。音は小さな再生ウィンドウ (player.html) が鳴らして取り込み、
 // 映像は、この画面に埋め込んだ消音の同じ動画を、分離した音の位置に合わせて動かす。
-import { tapStream } from './tab-audio.js?v=a98e2c0f5d';
+import { tapStream } from './tab-audio.js?v=15adb6728f';
 
 /** 再生ウィンドウとのつなぎ役。一度許可すれば、曲を変えても使い続けられる */
 export class PlayerLink {

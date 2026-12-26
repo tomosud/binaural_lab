@@ -1,7 +1,7 @@
 // 音を 4 秒の窓に切って順に分離し、確定した部分から送り返す。
 // 録音済みのファイルでも、取り込み中のタブ音声でも、同じ流れで処理する。
-import { DeFormerEngine, loadModel, requestDevice } from './engine.js?v=a98e2c0f5d';
-import { stft, istft, SEGMENT, RATE, BINS, FRAMES } from './spectral.js?v=a98e2c0f5d';
+import { DeFormerEngine, loadModel, requestDevice } from './engine.js?v=15adb6728f';
+import { stft, istft, SEGMENT, RATE, BINS, FRAMES } from './spectral.js?v=15adb6728f';
 
 const SLOTS = 12, BIN = 882;           // 波形表示の 1 本 = 20 ms
 const PROBE = 4;                       // 楽器を絞っているとき、何窓ごとに全部を調べ直すか
