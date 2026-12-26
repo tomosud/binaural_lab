@@ -16,58 +16,34 @@ export function youtubeVideoURL(value) {
   return result.href;
 }
 
-// Chrome asks the user which tab to share. Video is required for the browser's
-// capture picker, but only the selected tab's audio tracks are ever recorded.
-export async function captureTabAudio({seconds,signal,onStatus,onStopReady}) {
-  if(!navigator.mediaDevices?.getDisplayMedia||typeof MediaRecorder==='undefined')throw new Error('Chrome / Edge のタブ音声共有を使用してください。');
-  onStatus('YouTubeタブを選び、「タブの音声を共有」をチェックしてください。',-1);
-  const stream=await navigator.mediaDevices.getDisplayMedia({
-    video:{displaySurface:'browser'},audio:{suppressLocalAudioPlayback:false},
-    preferCurrentTab:false,selfBrowserSurface:'exclude',surfaceSwitching:'exclude',
-    monitorTypeSurfaces:'exclude',systemAudio:'exclude',windowAudio:'exclude',
-  });
-  const cleanup=()=>stream.getTracks().forEach(track=>track.stop());
-  try {
-    if(signal.aborted)throw new DOMException('中止','AbortError');
-    const surface=stream.getVideoTracks()[0]?.getSettings().displaySurface;
-    if(surface&&surface!=='browser')throw new Error('画面全体やウィンドウではなく、YouTubeのタブを選択してください。');
-    const audio=stream.getAudioTracks();
-    if(!audio.length)throw new Error('音声共有が有効ではありません。YouTubeタブを選び、音声共有をチェックしてください。');
-    const audioStream=new MediaStream(audio);
-    const mime='audio/webm;codecs=opus';
-    const recorder=new MediaRecorder(audioStream,MediaRecorder.isTypeSupported(mime)?{mimeType:mime}:undefined);
-    const chunks=[];
-    return await new Promise((resolve,reject)=>{
-      let timer,update;
-      const started=performance.now();
-      const stop=()=>{if(recorder.state!=='inactive')recorder.stop();};
-      const abort=()=>{stop();finish(new DOMException('中止','AbortError'));};
-      const ended=()=>stop();
-      let settled=false;
-      function finish(error){
-        if(settled)return;
-        settled=true;
-        clearTimeout(timer);clearInterval(update);
-        signal.removeEventListener('abort',abort);
-        for(const track of stream.getTracks())track.removeEventListener('ended',ended);
-        onStopReady(null);
-        if(error)reject(error);
-        else if(!chunks.length||!chunks.some(chunk=>chunk.size))reject(new Error('タブの音声を取得できませんでした。'));
-        else new Blob(chunks,{type:recorder.mimeType}).arrayBuffer().then(resolve,reject);
-      }
-      recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
-      recorder.onerror=event=>finish(event.error||new Error('音声の取り込みに失敗しました。'));
-      recorder.onstop=()=>finish();
-      signal.addEventListener('abort',abort,{once:true});
-      for(const track of stream.getTracks())track.addEventListener('ended',ended,{once:true});
-      recorder.start(250);
-      onStopReady(stop);
-      function report(){
-        const elapsed=(performance.now()-started)/1000;
-        onStatus(`タブ音声を取り込み中 ${elapsed.toFixed(1)}${seconds?` / ${seconds}`:''} 秒`,seconds?Math.min(elapsed/seconds,1):-1);
-      }
-      report();update=setInterval(report,250);
-      if(seconds)timer=setTimeout(stop,seconds*1000);
-    });
-  }finally{cleanup();}
+// Chrome の共有ダイアログでタブを選んでもらい、その音だけを取り込む。
+// 映像の共有はダイアログを出すために必要なだけで、使わずにすぐ止める。
+// 元のタブの音は suppressLocalAudioPlayback で消えるので、分離した音だけが聞こえる。
+export async function captureTabAudio(ctx, { onAudio, onEnd }) {
+  if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('パソコンの Chrome / Edge で開いてください（タブ音声の共有を使います）。');
+  const stream = await navigator.mediaDevices.getDisplayMedia({
+    video: { displaySurface: 'browser', width: 320, height: 180, frameRate: 1 },
+    audio: { suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
+    preferCurrentTab: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude',
+    monitorTypeSurfaces: 'exclude', systemAudio: 'exclude', windowAudio: 'exclude',
+  }).catch(e => { throw e.name === 'NotAllowedError' ? new Error('タブの共有がキャンセルされました。') : e; });
+  const audio = stream.getAudioTracks();
+  if (!audio.length) {
+    stream.getTracks().forEach(t => t.stop());
+    throw new Error('音声が共有されていません。もう一度開き、「タブの音声も共有する」をオンにしてください。');
+  }
+  const source = ctx.createMediaStreamSource(new MediaStream(audio));
+  const node = new AudioWorkletNode(ctx, 'tab-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    node.port.postMessage('stop'); node.port.onmessage = null; source.disconnect(); node.disconnect();
+    stream.getTracks().forEach(t => t.stop());
+    onEnd();
+  };
+  node.port.onmessage = ({ data }) => onAudio(data[0], data[1]);
+  for (const t of stream.getTracks()) t.addEventListener('ended', stop, { once: true });
+  source.connect(node).connect(ctx.destination); // 出力は無音。処理を回すためにつなぐ
+  return stop;
 }
