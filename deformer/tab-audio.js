@@ -32,7 +32,11 @@ export async function captureTabAudio(ctx, { onAudio, onEnd }) {
     stream.getTracks().forEach(t => t.stop());
     throw new Error('音声が共有されていません。もう一度開き、「タブの音声も共有する」をオンにしてください。');
   }
-  const source = ctx.createMediaStreamSource(new MediaStream(audio));
+  return tapStream(ctx, stream, onAudio, onEnd);
+}
+/** 共有された音を約 0.1 秒ごとに onAudio(左, 右) へ渡す。戻り値を呼ぶと止まる */
+export async function tapStream(ctx, stream, onAudio, onEnd) {
+  const source = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
   const node = new AudioWorkletNode(ctx, 'tab-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
   let stopped = false;
   const stop = () => {

@@ -1,5 +1,6 @@
 // 12 本のステムを標本単位でそろえて鳴らす。届いた分から再生でき、足りなくなったら届くまで待つ。
 const N = 12, BLOCK = 44100, FADE = 1 / 256;
+const MAX_BLOCKS = 14000; // 1 秒 1 楽器 = 88 KB。約 1.2 GB を超えたら、聴き終えた古い方から捨てる
 class StemPlayer extends AudioWorkletProcessor {
   constructor() {
     super(); this.clear();
@@ -14,7 +15,7 @@ class StemPlayer extends AudioWorkletProcessor {
     };
   }
   clear() {
-    this.data = Array.from({ length: N }, () => []); this.avail = 0; this.total = 0; this.pos = 0; this.jump = -1;
+    this.data = Array.from({ length: N }, () => []); this.avail = 0; this.total = 0; this.count = 0; this.from = 0; this.pos = 0; this.jump = -1;
     this.gain = 0; this.playing = false; this.starved = false; this.loop = false; this.peak = new Float32Array(N); this.tick = 0;
   }
   write({ start, length, stems }) {
@@ -22,10 +23,15 @@ class StemPlayer extends AudioWorkletProcessor {
       if (!s) return;
       for (let i = 0; i < length;) {
         const at = start + i, b = Math.floor(at / BLOCK), o = at - b * BLOCK, n = Math.min(BLOCK - o, length - i);
-        (this.data[k][b] ??= new Int16Array(BLOCK)).set(s.subarray(i, i + n), o); i += n;
+        if (!this.data[k][b]) { this.data[k][b] = new Int16Array(BLOCK); this.count++; }
+        this.data[k][b].set(s.subarray(i, i + n), o); i += n;
       }
     });
     this.avail = Math.max(this.avail, start + length);
+    while (this.count > MAX_BLOCKS && this.from + 10 < Math.floor(this.pos / BLOCK)) {
+      for (const d of this.data) if (d[this.from]) { d[this.from] = undefined; this.count--; }
+      this.from++;
+    }
   }
   process(_, outputs) {
     const n = outputs[0][0].length;
@@ -45,13 +51,13 @@ class StemPlayer extends AudioWorkletProcessor {
       }
       this.pos++;
       if (this.total && this.pos >= this.total) {
-        this.pos = 0; if (!this.loop) { this.playing = false; this.gain = 0; this.port.postMessage({ type: 'ended' }); }
+        this.pos = this.from * BLOCK; if (!this.loop) { this.playing = false; this.gain = 0; this.port.postMessage({ type: 'ended' }); }
       }
     }
     this.tick += n;
     if (this.tick >= 1470) {
       this.tick = 0;
-      this.port.postMessage({ type: 'state', pos: this.jump >= 0 ? this.jump : this.pos, playing: this.playing, starved: this.starved, avail: this.avail, peak: this.peak });
+      this.port.postMessage({ type: 'state', pos: this.jump >= 0 ? this.jump : this.pos, playing: this.playing, starved: this.starved, avail: this.avail, from: this.from * BLOCK, peak: this.peak });
       this.peak = new Float32Array(N);
     }
     return true;

@@ -1,7 +1,7 @@
 // 音を 4 秒の窓に切って順に分離し、確定した部分から送り返す。
 // 録音済みのファイルでも、取り込み中のタブ音声でも、同じ流れで処理する。
-import { DeFormerEngine, loadModel, requestDevice } from './engine.js?v=ba2cda52ed';
-import { stft, istft, SEGMENT, RATE, BINS, FRAMES } from './spectral.js?v=ba2cda52ed';
+import { DeFormerEngine, loadModel, requestDevice } from './engine.js?v=fa7ceba469';
+import { stft, istft, SEGMENT, RATE, BINS, FRAMES } from './spectral.js?v=fa7ceba469';
 
 const SLOTS = 12, BIN = 882;           // 波形表示の 1 本 = 20 ms
 const PROBE = 4;                       // 楽器を絞っているとき、何窓ごとに全部を調べ直すか
@@ -16,7 +16,7 @@ const HIGH = { name: '高音質（12 楽器・重なり 50%）', overlap: .5, ke
 // 楽器の数と計算量の関係（注意は 2 乗、ほかは比例）。12 楽器を 1 とする
 const cost = k => .02 + .59 * k / 12 + .39 * (k / 12) ** 2;
 
-let engine, loading, job = null;
+let engine, loading, job = null, known = 0; // known: 前の曲で測った速さ。次の曲は最初から合った設定で始める
 const post = (m, t) => self.postMessage(m, t);
 
 async function prepare() {
@@ -39,7 +39,7 @@ class Job {
   constructor({ id, quality, live }) {
     Object.assign(this, { id, quality, live, ended: false, have: 0, parts: [], base: 0, wake: null });
     this.abort = new AbortController();
-    this.energy = new Float32Array(SLOTS); this.speed = 0; this.level = 0; this.count = 0;
+    this.energy = new Float32Array(SLOTS); this.speed = known; this.level = 0; this.count = 0;
   }
   push(left, right) {
     // 先頭の無音は捨てる（再生ボタンを押すまでの待ち時間）
@@ -139,7 +139,7 @@ class Job {
       tailLen = SEGMENT - skip - hop;
       const took = (performance.now() - began) / 1000;
       if (peak > 1e-4 && this.count) { // 1 窓目は準備の時間を含むので速さに数えない
-        const v = cost(slots.length) / took; this.speed = this.speed ? this.speed * .6 + v * .4 : v;
+        const v = cost(slots.length) / took; known = this.speed = this.speed ? this.speed * .6 + v * .4 : v;
       }
       this.count++;
       post({ type: 'chunk', id: this.id, start: emit, length: hop, stems, peaks, rms, took, seconds: hop / RATE,

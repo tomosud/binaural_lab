@@ -7,8 +7,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('../../', import.meta.url);
 // 版を書き込むファイルと、変わったら版を変えたいファイル
-const stamped = ['deformer/index.html', 'deformer/app.js', 'deformer/separator-worker.js'];
-const others = ['deformer/style.css', 'deformer/tab-audio.js', 'deformer/engine.js', 'deformer/spectral.js', 'deformer/stem-player.js', 'deformer/examples.json',
+const stamped = ['deformer/index.html', 'deformer/app.js', 'deformer/separator-worker.js', 'deformer/youtube.js'];
+const others = ['deformer/style.css', 'deformer/tab-audio.js', 'deformer/engine.js', 'deformer/spectral.js', 'deformer/stem-player.js', 'deformer/effects.js', 'deformer/waves.js', 'deformer/player.html', 'deformer/examples.json',
   'js/hrtf-loader.js', 'js/front-cue.js', 'js/eq.js', 'worklet/multi-binaural-processor.js', '808/static/lab/safety-limiter.js'];
 const read = f => readFileSync(new URL(f, root), 'utf8');
 const strip = s => s.replace(/\?v=[0-9a-f]{10}(?=['"])/g, '');
