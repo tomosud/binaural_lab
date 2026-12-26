@@ -1,64 +1,83 @@
 // Spatial Stems: ブラウザだけで音楽を楽器に分け、立体音響で鳴らす。
 // 分離は separator-worker.js、再生は stem-player.js（どちらも 44.1 kHz）が受け持つ。
-import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=15adb6728f';
-import { PlayerLink, Video } from './youtube.js?v=15adb6728f';
-import { Waves, RATE, BIN } from './waves.js?v=15adb6728f';
-import { PARAMS, PRESETS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=15adb6728f';
-import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=15adb6728f';
-import { applyFrontCue } from '../js/front-cue.js?v=15adb6728f';
-import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=15adb6728f';
+import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=c009fcced8';
+import { PlayerLink, Video } from './youtube.js?v=c009fcced8';
+import { Waves, RATE, BIN } from './waves.js?v=c009fcced8';
+import { SONGS } from './songs.js?v=c009fcced8';
+import { PARAMS, PRESETS, PICKS, TWEAKS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=c009fcced8';
+import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=c009fcced8';
+import { applyFrontCue } from '../js/front-cue.js?v=c009fcced8';
+import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=c009fcced8';
 
 const $ = id => document.getElementById(id);
 const base = new URL('../', import.meta.url);
 // キャッシュバスター。この app.js に付いた ?v=… を、実行時に読むファイルにも付ける（tools/deformer/stamp.mjs）
 const version = new URL(import.meta.url).search;
-const demoBase = 'https://facebookresearch.github.io/DeFormer/';
 // 波形の 1 本 (BIN) = 20 ms。separator-worker.js と同じ
 const slots = [
-  ['drums', 'ドラム', '#f6a961'], ['bass', 'ベース', '#bd8cf5'], ['vocals', 'ボーカル', '#5ed6ba'],
-  ['piano', 'ピアノ', '#f4d46d'], ['ac_guitar', 'アコギ', '#70b5ff'], ['e_guitar', 'エレキギター', '#ed83a9'],
-  ['wind', '管楽器', '#e3b3fa'], ['pitched_perc', '音程打楽器', '#a7d36b'], ['keys', 'シンセ / 鍵盤', '#6ccad9'],
-  ['sitar', 'シタール', '#f3bf93'], ['sfx', '効果音', '#a3a7bd'], ['strings', '弦楽器', '#ed9290'],
+  ['drums', 'ドラム', '#ff9d4d', '🥁'], ['bass', 'ベース', '#b48cff', '𝄢'], ['vocals', 'ボーカル', '#4fe0b5', '🎤'],
+  ['piano', 'ピアノ', '#ffe066', '🎹'], ['ac_guitar', 'アコギ', '#62b6ff', '🎸'], ['e_guitar', 'エレキギター', '#ff7fb0', '⚡'],
+  ['wind', '管楽器', '#e6acff', '🎷'], ['pitched_perc', '音程打楽器', '#a4e05a', '🔔'], ['keys', 'シンセ / 鍵盤', '#4fd8ee', '🎛️'],
+  ['sitar', 'シタール', '#ffc08a', '🪕'], ['sfx', '効果音', '#c3c7e6', '💥'], ['strings', '弦楽器', '#ff8f85', '🎻'],
 ];
-const tracks = slots.map(([id, name, color], i) => ({ id, name, color, i, x: 0, y: 0, z: 0, db: 0, mute: false, heard: false, level: 0, top: 0, bars: new Uint8Array(0), fx: { ...NEUTRAL } }));
+const tracks = slots.map(([id, name, color, icon], i) => ({ id, name, color, icon, i, x: 0, y: 0, z: 0, db: 0, mute: false, heard: false, level: 0, top: 0, bars: new Uint8Array(0), fx: { ...NEUTRAL } }));
 const byId = Object.fromEntries(tracks.map(t => [t.id, t]));
-const youtubeSamples = [
-  ['CUE (YMO cover) — HANA\'S SONGBOOK (ボーカル、アコギ、鍵盤)', '894mw_pG684'],
-  ['Simplicity — Scott Buckley (フォーク、ギター、ピアノ、フィドル)', 'qPL5gh8OxCw'],
-  ['Firefly — Scott Buckley (ポップ、ピアノ、シンセ、ドラム)', 'PiPyx9sBCi8'],
-  ['Golden Hour — Scott Buckley (インストゥルメンタル)', 'CdYjmA2gc-w'],
-  ['Unraveling — Scott Buckley (ネオクラシカル)', 'Fc4L4tZkF30'],
-  ['In Dreams — Scott Buckley (管弦楽、シンセ)', 'grL0IeXLJlY'],
-  ['Into The Unknown — Scott Buckley (管弦楽、打楽器)', '6ypSAilccyQ'],
-  ['Solace — Scott Buckley (ピアノ、マリンバ、弦楽器)', 'nTtln5hekqw'],
-  ['Childhood — Scott Buckley (ピアノ、弦楽器)', '0JhMDxp3LFA'],
-  ['Code Monkey — Jonathan Coulton (ボーカル、ロック)', 'AEBld6I_AKs'],
-  ['Skullcrusher Mountain — Jonathan Coulton (ボーカル、ギター)', 'mXLlnreBwOQ'],
-  ['Re: Your Brains — Jonathan Coulton (ボーカル、ロック)', '8tmzjaN2DWc'],
-];
+// 部屋。大きさ (m)、残響時間 rt60 (秒)、壁がはね返す割合、壁で高音が落ち始める高さ (Hz)、初期反射・残響・散った反射の量 (dB)
+// 曲には録音のときの響きがもう入っているので、足す量は控えめにし、直接届く音がいつも主役になるようにする
+const ROOMS = {
+  studio: { room: { W: 12, D: 11, H: 3.6, lx: 6, ly: 5.5, lz: 1.2, rt60: .25, wallRefl: .45, wallLp: 3500 }, trim: [-6, -8, -6] },
+  live: { room: { W: 16, D: 14, H: 5, lx: 7, ly: 7, lz: 1.4, rt60: .8, wallRefl: .55, wallLp: 4500 }, trim: [-5, -6, -5] },
+  hall: { room: { W: 34, D: 26, H: 14, lx: 14, ly: 13, lz: 1.6, rt60: 1.9, wallRefl: .6, wallLp: 5000 }, trim: [-3, -4, -6] },
+};
 const DEG = Math.PI / 180;
 const limit = (v, min, max) => Math.max(min, Math.min(max, v));
 const dbGain = d => 10 ** (d / 20);
-const label = id => byId[id]?.name || id;
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const setStatus = (message, done = null) => {
-  $('status').textContent = message;
+  $('status').textContent = $('waitNote').textContent = message;
+  if (done === null || done < 0) $('waitBar').removeAttribute('value'); else $('waitBar').value = done;
   $('progress').hidden = done === null;
   if (done === null || done < 0) $('progress').removeAttribute('value'); else $('progress').value = done;
 };
 
-let examples = [], audio, initializing, worker, selected = null, drag = null;
+let audio, initializing, worker, selected = null, drag = null;
 // 1 回の読み込みの状態。avail: 分離できた長さ, total: 曲の長さ（取り込み中は 0）, expect: 分かっていれば全体の長さ
 let session = null, sessionId = 0;
 const play = { pos: 0, at: 0, on: false, starved: false };
 // 「これだけ」「これ以外」を押す前の組み合わせ（ミュート中のパート）。もう一度押すと戻る
 let before = null;
+// 音が鳴り始めるまで、動画の上に「何を待っているか」を出す
+let waiting = '';
+let fxOpen = false; // エフェクトの欄。選んだ楽器のところにだけ開く
+
+/* ---------------- 元に戻す・やり直す ---------------- */
+const snapshot = () => ({ tracks: tracks.map(({ mute, db, x, y, z, fx }) => ({ mute, db, x, y, z, fx })), spatial: $('spatial').checked, room: $('room').value, amount: $('roomAmount').value, yaw: $('yaw').value });
+const history = { undo: [], redo: [], now: null, tag: '', at: 0, depth: 0 };
+/** 変更はここを通す。同じつまみを続けて動かした分 (tag) は 1 回にまとめる */
+function act(tag, change) {
+  history.depth++; try { change(); } finally { history.depth--; }
+  if (history.depth) return;
+  const next = snapshot(), t = performance.now(); if (JSON.stringify(next) === JSON.stringify(history.now)) return;
+  if (!tag || tag !== history.tag || t - history.at > 1200) { history.undo.push(history.now); if (history.undo.length > 100) history.undo.shift(); }
+  Object.assign(history, { now: next, redo: [], tag, at: t }); showHistory();
+}
+function travel(from, to, message) {
+  const s = history[from].pop(); if (!s) { toast('これ以上はありません'); return; }
+  history[to].push(history.now); Object.assign(history, { now: s, tag: '' }); before = null;
+  tracks.forEach((t, i) => { Object.assign(t, s.tracks[i]); audio?.effects[i].set(t.fx); });
+  $('spatial').checked = s.spatial; $('room').value = s.room; $('roomAmount').value = s.amount; $('yaw').value = s.yaw; showSettings();
+  mixChanged(); showHistory(); toast(message);
+}
+const undo = () => travel('undo', 'redo', '元に戻しました'), redo = () => travel('redo', 'undo', 'やり直しました');
+function forget() { Object.assign(history, { undo: [], redo: [], now: snapshot(), tag: '' }); showHistory(); }
+function showHistory() { $('undo').disabled = !history.undo.length; $('redo').disabled = !history.redo.length; }
+let toasting; function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toasting); toasting = setTimeout(() => $('toast').classList.remove('on'), 1400); }
 
 /* ---------------- 音の配置 ---------------- */
 function layout(kind) {
   const heard = tracks.filter(t => t.heard), list = kind === 'stage' || !heard.length ? tracks : heard;
   const rotate = kind === 'random' ? Math.random() * 2 * Math.PI : 0;
-  const stage = { drums: [3, 0], bass: [2, 1.5], vocals: [1.6, 0], piano: [2.5, -2], ac_guitar: [1.8, 1.7], e_guitar: [1.8, -1.7], wind: [3, 2], pitched_perc: [3, -2], keys: [2.5, -1], sitar: [2.1, 2.5], sfx: [-2, 0], strings: [2.8, 1] };
+  const stage = { drums: [3, 0], strings: [3, 1.2], wind: [2.75, 2.35], pitched_perc: [3, -1.2], piano: [2.75, -2.35], bass: [1.95, 1.1], keys: [1.95, -1.1], vocals: [1.55, 0], ac_guitar: [1.3, 2.05], e_guitar: [1.3, -2.05], sitar: [1.85, 3], sfx: [-2, 0] };
   list.forEach((t, index) => {
     if (kind === 'stage') { [t.x, t.y] = stage[t.id]; t.z = 0; return; }
     const angle = rotate + (index + (kind === 'random' ? Math.random() * 0.8 : 0)) * 2 * Math.PI / list.length;
@@ -69,51 +88,63 @@ function layout(kind) {
   draw(); updateMix(); syncTracks();
 }
 
-/* ---------------- パートの一覧 ---------------- */
+/* ---------------- 楽器の一覧 ---------------- */
 function makeTrack(t) {
   const row = document.createElement('div'); row.className = 'track'; row.dataset.id = t.id; row.style.setProperty('--c', t.color);
-  row.innerHTML = `<div class="head"><span class="dot"></span><span class="name">${t.name}</span>
+  row.innerHTML = `<div class="head"><i class="dot">${t.icon}</i><span class="name">${t.name}</span>
     <button class="only" aria-pressed="false" title="このパートだけ鳴らす（もう一度押すと元の組み合わせに戻る）">これだけ</button><button class="except" aria-pressed="false" title="このパート以外を鳴らす（もう一度押すと元の組み合わせに戻る）">これ以外</button><button class="mute" aria-label="${t.name} ミュート" title="ミュート" aria-pressed="false">M</button><button class="fx" aria-expanded="false" aria-pressed="false" title="エフェクト">FX</button>
     <input class="gain" type="range" min="-40" max="12" value="0" aria-label="${t.name} 音量"><output class="db">0 dB</output></div>
     <canvas class="wave" aria-label="${t.name} の波形"></canvas>
     <label class="height">高さ <input type="range" min="-1" max="2" step="0.1" value="0" aria-label="${t.name} 高さ"><output>0 m</output><span class="position"></span></label>
-    <div class="effects" hidden><div class="presets">${Object.keys(PRESETS).map(n => `<button data-preset="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
-    <div class="params">${PARAMS.map(([id, name, min, max, step]) => `<label>${name}<input type="range" data-param="${id}" min="${min}" max="${max}" step="${step}" aria-label="${t.name} ${name}"><output></output></label>`).join('')}</div></div>`;
+    <div class="effects" hidden><div class="presets">${PICKS[t.id].split(' ').map(id => `<button data-preset="${id}" aria-pressed="false">${PRESETS[id].icon} ${PRESETS[id].name}</button>`).join('')}<select class="more" aria-label="${t.name} ほかのエフェクト"><option value="">ほか…</option>${Object.keys(PRESETS).filter(id => !PICKS[t.id].split(' ').includes(id)).map(id => `<option value="${id}">${PRESETS[id].icon} ${PRESETS[id].name}</option>`).join('')}</select><button class="clear" title="この楽器の音量とエフェクトを戻す（R）">↺ 戻す</button></div>
+    <div class="params">${PARAMS.map(([id, name, min, max, step]) => `<label><span>${name}</span><input type="range" data-param="${id}" min="${min}" max="${max}" step="${step}" aria-label="${t.name} ${name}"><output></output></label>`).join('')}</div></div>`;
   t.row = row; t.dot = row.querySelector('.dot'); t.canvas = row.querySelector('.wave');
-  row.querySelector('.name').addEventListener('click', () => { selected = selected === t ? null : t; draw(); syncTracks(); });
+  row.addEventListener('pointerdown', () => select(t)); row.addEventListener('focusin', () => select(t));
   row.querySelector('.mute').addEventListener('click', () => toggle(t));
   for (const mode of ['only', 'except']) row.querySelector(`.${mode}`).addEventListener('click', () => isolate(mode, t));
-  row.querySelector('.gain').addEventListener('input', e => { t.db = Number(e.target.value); syncTracks(); updateMix(); });
-  row.querySelector('.height input').addEventListener('input', e => { t.z = Number(e.target.value); syncTracks(); updateMix(); draw(); });
-  row.querySelector('.fx').addEventListener('click', () => { const box = row.querySelector('.effects'); box.hidden = !box.hidden; syncTracks(); });
-  for (const b of row.querySelectorAll('[data-preset]')) b.addEventListener('click', () => setEffect(t, { ...NEUTRAL, ...PRESETS[b.dataset.preset] }));
-  for (const i of row.querySelectorAll('[data-param]')) i.addEventListener('input', () => setEffect(t, { ...t.fx, [i.dataset.param]: Number(i.value) }));
+  row.querySelector('.gain').addEventListener('input', e => act(`db ${t.id}`, () => { t.db = Number(e.target.value); syncTracks(); updateMix(); }));
+  row.querySelector('.height input').addEventListener('input', e => act(`z ${t.id}`, () => { t.z = Number(e.target.value); syncTracks(); updateMix(); draw(); }));
+  row.querySelector('.fx').addEventListener('click', () => { fxOpen = row.querySelector('.effects').hidden; selected = t; syncTracks(); reveal(t); });
+  for (const b of row.querySelectorAll('[data-preset]')) b.addEventListener('click', () => setEffect(t, b.getAttribute('aria-pressed') === 'true' ? { ...NEUTRAL } : { ...PRESETS[b.dataset.preset].fx }));
+  row.querySelector('.more').addEventListener('change', e => { setEffect(t, { ...(PRESETS[e.target.value]?.fx ?? NEUTRAL) }); e.target.blur(); });
+  row.querySelector('.clear').addEventListener('click', () => resetPart(t));
+  for (const i of row.querySelectorAll('[data-param]')) i.addEventListener('input', () => setEffect(t, { ...t.fx, [i.dataset.param]: Number(i.value) }, `${i.dataset.param} ${t.id}`));
   $('tracks').append(row);
   // 上に並べる押しボタン。押すたびにオン・オフし、押したままなぞると同じ状態にそろえる
   const chip = t.chip = document.createElement('button'); chip.className = 'chip'; chip.style.setProperty('--c', t.color); chip.dataset.chip = t.id;
-  chip.innerHTML = `<i></i><span>${t.name}</span>`; $('chips').append(chip);
+  chip.innerHTML = `<i>${t.icon}</i><span>${t.name}</span><small></small>`; $('chips').append(chip);
 }
-function setEffect(t, fx) { t.fx = fx; audio?.effects[t.i].set(fx); syncTracks(); updateMix(); }
+/** 左の音場と右の一覧で、同じ楽器を選ぶ */
+function select(t, show = false) { if (selected !== t) { selected = t; draw(); syncTracks(); } if (show && t) reveal(t); }
+// 選んだ楽器の行が見えるところまで、一覧の中だけを動かす
+function reveal(t) {
+  const box = $('tracks'); if (box.scrollHeight <= box.clientHeight + 1) return;
+  const a = box.getBoundingClientRect(), b = t.row.getBoundingClientRect();
+  if (b.top < a.top || b.height > a.height) box.scrollBy({ top: b.top - a.top - 4, behavior: 'smooth' }); else if (b.bottom > a.bottom) box.scrollBy({ top: b.bottom - a.bottom + 4, behavior: 'smooth' });
+}
+const setEffect = (t, fx, tag = '') => act(tag, () => { t.fx = fx; audio?.effects[t.i].set(fx); syncTracks(); updateMix(); });
+const resetPart = t => { act('', () => { t.db = 0; setEffect(t, { ...NEUTRAL }); }); toast(`${t.name} を戻しました`); };
+const resetAll = () => { act('', () => { for (const t of tracks) { t.db = 0; setEffect(t, { ...NEUTRAL }); } setAll(false); }); toast('全部戻しました（Ctrl + Z で取り消し）'); };
 // パートのオン・オフはすべてここを通す。muted(t) が true のパートを消す
-function choose(muted, keep = false) { if (!keep) before = null; const next = tracks.map(muted); tracks.forEach((t, i) => { t.mute = next[i]; }); mixChanged(); }
+function choose(muted, keep = false, tag = '') { act(tag, () => { if (!keep) before = null; const next = tracks.map(muted); tracks.forEach((t, i) => { t.mute = next[i]; }); mixChanged(); }); }
 /** 1 つだけ切り替える。自分で選んだパートは、あとで小さな音とみなされても一覧に残す */
-const toggle = (t, mute = !t.mute) => { t.picked = true; choose(x => x === t ? mute : x.mute); };
+const toggle = (t, mute = !t.mute, tag = '') => { t.picked = true; selected = t; choose(x => x === t ? mute : x.mute, false, tag); };
 const isOnly = t => tracks.every(x => x.mute === (x !== t)), isExcept = t => tracks.every(x => x.mute === (x === t));
 /** 「これだけ」「これ以外」。もう一度押すと、押す前の組み合わせに戻る */
 function isolate(mode, t) {
-  t.picked = true;
+  t.picked = true; selected = t;
   if (mode === 'only' ? isOnly(t) : isExcept(t)) { const back = before; choose(x => back ? back.has(x) : false); return; }
   if (!before) before = new Set(tracks.filter(x => x.mute));
   choose(x => (x === t) === (mode === 'except'), true);
 }
 const setAll = muted => choose(() => muted);
 { // なぞって切り替え
-  let paint = null; const box = $('chips'), at = e => byId[document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-chip]')?.dataset.chip];
-  const put = t => { if (t && t.heard && t.mute !== paint) toggle(t, paint); };
-  box.addEventListener('pointerdown', e => { const t = at(e); if (e.button || !t) return; paint = !t.mute; box.setPointerCapture(e.pointerId); put(t); });
+  let paint = null, stroke = 0; const box = $('chips'), at = e => byId[document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-chip]')?.dataset.chip];
+  const put = t => { if (t && t.heard && t.mute !== paint) { toggle(t, paint, `paint ${stroke}`); reveal(t); } };
+  box.addEventListener('pointerdown', e => { const t = at(e); if (e.button || !t) return; paint = !t.mute; stroke++; box.setPointerCapture(e.pointerId); put(t); });
   box.addEventListener('pointermove', e => { if (paint !== null) put(at(e)); });
   for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => { paint = null; });
-  box.addEventListener('click', e => { if (e.detail === 0) { const t = byId[e.target.closest('[data-chip]')?.dataset.chip]; if (t) toggle(t); } }); // キーボードの Enter
+  box.addEventListener('click', e => { if (e.detail === 0) { const t = byId[e.target.closest('[data-chip]')?.dataset.chip]; if (t) { toggle(t); reveal(t); } } }); // キーボードの Enter
 }
 const mixChanged = () => { syncTracks(); updateMix(); draw(); waves.key = ''; };
 const audible = t => !t.mute;
@@ -126,23 +157,28 @@ function syncTracks() {
     row.querySelectorAll('button,input').forEach(el => { el.disabled = !t.heard; });
     q('.mute').setAttribute('aria-pressed', String(t.mute));
     for (const mode of ['only', 'except']) q(`.${mode}`).setAttribute('aria-pressed', String(ready && (mode === 'only' ? isOnly(t) : isExcept(t))));
-    q('.fx').setAttribute('aria-pressed', String(!isNeutral(t.fx))); q('.fx').setAttribute('aria-expanded', String(!q('.effects').hidden));
+    q('.effects').hidden = !(fxOpen && t === selected && t.heard);
+    q('.fx').setAttribute('aria-pressed', String(!isNeutral(t.fx))); q('.fx').textContent = PRESETS[presetOf(t.fx)]?.icon ?? 'FX'; q('.fx').setAttribute('aria-expanded', String(!q('.effects').hidden));
     q('.gain').value = t.db; q('.db').textContent = `${t.db} dB`;
     q('.height input').value = t.z; q('.height output').textContent = `${t.z.toFixed(1)} m`;
     q('.position').textContent = `${Math.hypot(t.x, t.y).toFixed(1)} m / ${Math.round(Math.atan2(-t.y, t.x) / DEG)}°`;
     if (!q('.effects').hidden) {
-      const name = presetOf(t.fx); for (const b of row.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === name));
-      for (const [id, , , , , show] of PARAMS) { const i = q(`[data-param=${id}]`); i.value = t.fx[id]; i.nextElementSibling.textContent = show(t.fx[id]); }
+      const now = presetOf(t.fx), more = q('.more'), tweak = TWEAKS[t.fx.type]; for (const b of row.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === now));
+      more.value = now; if (more.selectedIndex < 0) more.value = ''; more.classList.toggle('on', !!more.value);
+      for (const [id, , , , , show] of PARAMS) {
+        const i = q(`[data-param=${id}]`); i.value = t.fx[id]; i.nextElementSibling.textContent = (id === 'tweak' && tweak ? tweak[1] : show)(t.fx[id]);
+        i.parentElement.hidden = id === 'amount' ? t.fx.type === 'none' : id === 'tweak' ? !tweak : id === 'time' && !t.fx.echo; if (id === 'tweak' && tweak) i.previousElementSibling.textContent = tweak[0];
+      }
     }
   }
-  $('stemCount').textContent = ready && quiet.length < tracks.length ? `${tracks.length - quiet.length} / ${tracks.length} が鳴っています` : '';
+  $('stemCount').textContent = ready && quiet.length < tracks.length ? `${tracks.length - quiet.length} 種類の楽器` : '';
   $('quiet').hidden = !(ready && hide && quiet.length);
   $('quiet').textContent = `ほとんど鳴っていない: ${quiet.map(t => t.name).join('、')}`;
   $('timeline').hidden = !ready;
   const heard = tracks.filter(t => t.heard), on = heard.filter(t => !t.mute), off = heard.filter(t => t.mute);
-  heard.forEach((t, i) => { t.chip.title = `${t.name}（${i + 1} キーでオン・オフ）`; t.chip.querySelector('i').textContent = i < 9 ? i + 1 : ''; });
-  for (const t of tracks) { t.chip.hidden = !t.heard; t.chip.setAttribute('aria-pressed', String(!t.mute)); }
-  $('playing').textContent = !off.length ? '全部' : !on.length ? '下から選んでください' : off.length === 1 ? `${off[0].name} 以外` : on.map(t => t.name).join('・');
+  heard.forEach((t, i) => { t.chip.title = `${t.name}（${i + 1} キーでオン・オフ）`; t.chip.querySelector('small').textContent = i < 9 ? i + 1 : ''; });
+  for (const t of tracks) { t.chip.hidden = !t.heard; t.chip.setAttribute('aria-pressed', String(!t.mute)); t.chip.classList.toggle('selected', t === selected); }
+  $('playing').textContent = !off.length ? '全部' : !on.length ? '上から選んでください' : off.length === 1 ? `${off[0].name} 以外` : on.map(t => t.name).join('・');
   $('allOn').disabled = !tracks.some(t => t.mute); $('allOff').disabled = tracks.every(t => t.mute);
 }
 const length = () => session ? Math.max(session.total || session.expect, session.avail) : 0;
@@ -158,35 +194,38 @@ function element(tag, attributes, text) {
   return el;
 }
 function draw() {
-  svg.replaceChildren();
-  for (let r = 1; r <= 4; r++) {
-    svg.append(element('circle', { cx, cy, r: r * scale, fill: 'none', stroke: '#34414c', 'stroke-dasharray': r === 4 ? 'none' : '3 5' }));
-    svg.append(element('text', { x: cx + 8, y: cy - r * scale + 13, fill: '#728595', 'font-size': 10 }, `${r} m`));
-  }
-  svg.append(element('path', { d: `M ${cx - 204} ${cy} H ${cx + 204} M ${cx} ${cy - 204} V ${cy + 204}`, stroke: '#34414c', fill: 'none' }));
+  svg.replaceChildren(); const idle = !session?.avail; // 曲が始まるまでは、全員が寝て待っている
+  ['#382470', '#33206a', '#2d1b60', '#271656'].forEach((fill, i) => svg.append(element('circle', { cx, cy, r: (4 - i) * scale, fill })));
+  for (let r = 1; r <= 4; r++) svg.append(element('text', { x: cx + 6, y: cy - r * scale + 13, fill: '#8d78c9', 'font-size': 10 }, `${r} m`));
+  for (const [text, x, y] of [['前', cx, 16], ['後ろ', cx, 444], ['左', 16, cy + 4], ['右', 484, cy + 4]]) svg.append(element('text', { x, y, 'text-anchor': 'middle', fill: '#c3b4ea', 'font-size': 12, 'font-weight': 800 }, text));
+  // 聴いている人。鼻の向きが前
   const head = element('g', { transform: `translate(${cx} ${cy}) rotate(${$('yaw').value})` });
-  head.append(element('circle', { r: 15, fill: '#283b44', stroke: '#6cdcc5', 'stroke-width': 2 }));
-  head.append(element('path', { d: 'M -5 -14 L 0 -25 L 5 -14 Z', fill: '#6cdcc5' }));
-  head.append(element('path', { d: 'M -17 -5 V 5 M 17 -5 V 5', stroke: '#6cdcc5', 'stroke-width': 4, 'stroke-linecap': 'round' })); svg.append(head);
+  head.append(element('path', { d: 'M -5 -15 L 0 -24 L 5 -15 Z', fill: '#ffd9b8' }), element('circle', { r: 16, fill: '#ffd9b8' }), element('path', { d: 'M -15 -3 A 15 15 0 0 1 15 -3 Q 0 6 -15 -3 Z', fill: '#5b3a29', transform: 'rotate(180)' }));
+  head.append(element('path', { d: 'M -17 0 A 17 17 0 0 1 17 0', fill: 'none', stroke: '#ffd43d', 'stroke-width': 4 }), element('path', { d: 'M -18 -5 V 6 M 18 -5 V 6', stroke: '#ff6a5b', 'stroke-width': 7, 'stroke-linecap': 'round' })); svg.append(head);
   for (const t of tracks) {
-    t.glow = t.marker = null; if (!t.heard) continue;
-    const g = element('g', { class: 'marker', transform: `translate(${cx - t.y * scale} ${cy - t.x * scale})`, tabindex: 0, 'aria-label': `${t.name} ${Math.hypot(t.x, t.y).toFixed(1)}メートル`, 'data-track': t.id });
-    t.glow = element('circle', { r: 17, fill: t.color, opacity: 0 }); g.append(t.glow);
-    g.append(element('circle', { r: 17, fill: t.color, stroke: t === selected ? 'white' : '#101419', 'stroke-width': t === selected ? 3 : 2 }));
-    g.append(element('text', { 'text-anchor': 'middle', y: 4, 'font-weight': 700, 'font-size': 10, fill: '#10201e' }, t.name.slice(0, 3)));
-    g.append(element('text', { 'text-anchor': 'middle', y: 29, 'font-size': 10, fill: t.color, stroke: '#101419', 'stroke-width': 3, 'paint-order': 'stroke' }, t.name));
-    t.marker = g; svg.append(g);
+    t.marker = null; if (!t.heard && !idle) continue;
+    const asleep = idle || t.mute, on = t === selected && !idle;
+    const g = element('g', { class: idle ? 'marker sleeping' : 'marker', transform: `translate(${cx - t.y * scale} ${cy - t.x * scale})`, 'aria-label': `${t.name} ${Math.hypot(t.x, t.y).toFixed(1)}メートル${t.mute ? ' 休み中' : ''}`, 'data-track': t.id, ...(idle ? {} : { tabindex: 0, role: 'button' }) });
+    t.glow = element('circle', { r: 20, fill: t.color, opacity: 0 });
+    const body = t.body = element('g', { opacity: asleep ? .5 : 1 }); body.append(element('circle', { class: 'ring', r: 20, fill: t.color, stroke: on ? '#fff' : 'none', 'stroke-width': 3.5 }));
+    // 顔。鳴っている音の大きさだけ口を開ける
+    if (asleep) body.append(element('path', { d: 'M -11 -3 q 4 4 8 0 M 3 -3 q 4 4 8 0 M -3 7 h 6', stroke: '#2a1a4d', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }));
+    else body.append(element('circle', { cx: -7, cy: -4, r: 2.8, fill: '#2a1a4d' }), element('circle', { cx: 7, cy: -4, r: 2.8, fill: '#2a1a4d' }), t.mouth = element('ellipse', { cy: 6, rx: 5, ry: 1.2, fill: '#2a1a4d' }));
+    if (asleep && !idle) body.append(element('text', { x: -27, y: -15, 'font-size': 13, 'font-weight': 800, fill: '#fff' }, 'z'), element('text', { x: -35, y: -25, 'font-size': 10, 'font-weight': 800, fill: '#fff' }, 'z'));
+    body.append(element('text', { x: 17, y: -10, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 800, fill: '#fff' }, t.icon));
+    g.append(t.glow, body, element('text', { 'text-anchor': 'middle', y: 34, 'font-size': 11, 'font-weight': 800, fill: on ? '#fff' : t.color, stroke: '#201340', 'stroke-width': 3.5, 'paint-order': 'stroke', opacity: asleep && !on ? .6 : 1 }, t.name));
+    t.marker = g; t.asleep = asleep; svg.append(g);
   }
   showLevels();
 }
-// いま鳴っている楽器を、丸の光とランプで示す
+// いま鳴っている楽器は、口を開けて弾む
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function showLevels() {
   for (const t of tracks) {
-    const v = play.on && !play.starved ? Math.sqrt(t.level) : 0, on = audible(t);
-    t.dot.style.opacity = .3 + .7 * Math.min(1, v * 2);
-    if (!t.marker) continue;
-    t.glow.setAttribute('r', 17 + 22 * v); t.glow.setAttribute('opacity', on ? .38 * Math.min(1, v * 3) : 0);
-    t.marker.setAttribute('opacity', !on ? .3 : play.on && v < .06 ? .55 : 1);
+    if (!t.marker || t.asleep) continue; const v = play.on && !play.starved ? Math.min(1, Math.sqrt(t.level) * 1.25) : 0;
+    t.glow.setAttribute('r', 20 + 20 * v); t.glow.setAttribute('opacity', .35 * Math.min(1, v * 2));
+    t.mouth.setAttribute('ry', 1.2 + 6.5 * v); t.mouth.setAttribute('rx', 5 + 1.5 * v);
+    if (!calm.matches) t.body.setAttribute('transform', `translate(0 ${-7 * v}) scale(${1 + .06 * v} ${1 + .16 * v})`);
   }
 }
 function scenePoint(e) {
@@ -194,20 +233,24 @@ function scenePoint(e) {
 }
 svg.addEventListener('pointerdown', e => {
   const marker = e.target.closest('[data-track]'); if (!marker) return;
-  drag = selected = byId[marker.dataset.track]; svg.setPointerCapture(e.pointerId); draw(); syncTracks();
+  const t = byId[marker.dataset.track]; if (!t.heard) return;
+  drag = { t, x: e.clientX, y: e.clientY, was: selected === t, moved: false }; svg.setPointerCapture(e.pointerId); select(t, true);
 });
 svg.addEventListener('pointermove', e => {
-  if (!drag) return; const p = scenePoint(e); let x = (cy - p.y) / scale, y = (cx - p.x) / scale; const r = Math.hypot(x, y);
+  if (!drag || !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; drag.moved = true; const p = scenePoint(e), t = drag.t; let x = (cy - p.y) / scale, y = (cx - p.x) / scale; const r = Math.hypot(x, y);
   if (r > 3.9) { x *= 3.9 / r; y *= 3.9 / r; } else if (r < 0.25) { x = r ? x * .25 / r : .25; y = r ? y * .25 / r : 0; }
-  drag.x = x; drag.y = y; draw(); updateMix(); syncTracks();
+  act(`move ${t.id}`, () => { t.x = x; t.y = y; draw(); updateMix(); syncTracks(); });
 });
+// 動かさずに離したとき: 寝ていれば起こし、もう選んであったものは寝かせる
+svg.addEventListener('pointerup', () => { if (drag && !drag.moved) { const { t, was } = drag; if (t.mute) toggle(t, false); else if (was) toggle(t, true); } history.tag = ''; });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) svg.addEventListener(event, () => { drag = null; });
-svg.addEventListener('wheel', e => { const marker = e.target.closest('[data-track]'); if (!marker) return; e.preventDefault(); const t = byId[marker.dataset.track]; t.z = limit(t.z - Math.sign(e.deltaY) * .1, -1, 2); syncTracks(); updateMix(); draw(); }, { passive: false });
+svg.addEventListener('wheel', e => { const marker = e.target.closest('[data-track]'); if (!marker) return; e.preventDefault(); const t = byId[marker.dataset.track]; if (t.heard) act(`z ${t.id}`, () => { selected = t; t.z = limit(t.z - Math.sign(e.deltaY) * .1, -1, 2); syncTracks(); updateMix(); draw(); }); }, { passive: false });
 svg.addEventListener('keydown', e => {
   const marker = e.target.closest('[data-track]'); if (!marker) return;
-  const t = byId[marker.dataset.track], d = { ArrowUp: [.2, 0], ArrowDown: [-.2, 0], ArrowLeft: [0, .2], ArrowRight: [0, -.2] }[e.key];
+  const t = byId[marker.dataset.track]; if (e.key === 'Enter') { toggle(t); reveal(t); svg.querySelector(`[data-track="${t.id}"]`)?.focus(); return; }
+  const d = { ArrowUp: [.2, 0], ArrowDown: [-.2, 0], ArrowLeft: [0, .2], ArrowRight: [0, -.2] }[e.key];
   if (!d) return;
-  e.preventDefault(); t.x = limit(t.x + d[0], -3.7, 3.7); t.y = limit(t.y + d[1], -3.7, 3.7); selected = t;
+  e.preventDefault(); act(`move ${t.id}`, () => { t.x = limit(t.x + d[0], -3.7, 3.7); t.y = limit(t.y + d[1], -3.7, 3.7); selected = t; });
   draw(); svg.querySelector(`[data-track="${t.id}"]`)?.focus(); syncTracks(); updateMix();
 });
 
@@ -222,7 +265,7 @@ async function ensureAudio() {
     try {
       const master = ctx.createGain(), wet = ctx.createGain(), dry = ctx.createGain(); wet.connect(master); dry.connect(master);
       master.gain.value = dbGain(Number($('volume').value));
-      await Promise.all(['808/static/lab/safety-limiter.js', 'worklet/multi-binaural-processor.js', 'deformer/stem-player.js'].map(f => ctx.audioWorklet.addModule(new URL(f + version, base))));
+      await Promise.all(['808/static/lab/safety-limiter.js', 'worklet/multi-binaural-processor.js', 'deformer/stem-player.js', 'deformer/fx-processor.js'].map(f => ctx.audioWorklet.addModule(new URL(f + version, base))));
       const limiter = new AudioWorkletNode(ctx, 'lab-safety-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       const eq = new EqChain(ctx), preset = EQ_PRESETS[getSavedEq()] || EQ_PRESETS.flat;
       if (preset) { eq.setProfile(parseParametricEq(preset.text)); eq.enable(preset !== EQ_PRESETS.flat); }
@@ -249,10 +292,11 @@ function updateMix() {
     inputs[t.i].gain.setTargetAtTime(audible(t) ? dbGain(t.db) : 0, now, .02);
     audio.rooms[t.i].gain.setTargetAtTime((t.fx.room / 100) ** 1.5 * 2.6, now, .03);
   }
-  const spatial = $('spatial').checked, room = $('room').checked;
+  const spatial = $('spatial').checked, amount = Number($('roomAmount').value), hall = amount ? ROOMS[$('room').value] : null, room = !!hall;
   wet.gain.setTargetAtTime(spatial ? 1 : 0, now, .03); dry.gain.setTargetAtTime(spatial ? 0 : 1, now, .03);
   master.gain.setTargetAtTime(dbGain(Number($('volume').value)), now, .03);
-  renderer.port.postMessage({ type: 'params', head: { yaw: -Number($('yaw').value) * DEG, pitch: 0, roll: 0 }, on: { refl: room, diffuse: room, reverb: room }, sources: tracks.map(t => ({ i: t.i, x: t.x, y: t.y, z: t.z })) });
+  renderer.port.postMessage({ type: 'params', head: { yaw: -Number($('yaw').value) * DEG, pitch: 0, roll: 0 }, on: { refl: room, diffuse: room, reverb: room }, ...(hall && audio.hall !== hall ? { room: hall.room } : {}), ...(hall ? { reflTrimDb: hall.trim[0] + (amount - 50) * .3, reverbTrimDb: hall.trim[1] + (amount - 50) * .3, diffuseDb: hall.trim[2] } : {}), sources: tracks.map(t => ({ i: t.i, x: t.x, y: t.y, z: t.z })) });
+  if (hall) audio.hall = hall;
 }
 function onPlayer({ data: d }) {
   if (d.type === 'ended') { play.on = false; showPlay(); return; }
@@ -265,7 +309,7 @@ async function setPlaying(on) {
   if (on && !session?.avail) return;
   if (on) { await ensureAudio(); if (session.total && play.pos >= session.total - .01) seek(0); }
   if (session) session.started = true;
-  play.on = on; send({ type: on ? 'play' : 'pause' }); showPlay();
+  waiting = ''; play.on = on; send({ type: on ? 'play' : 'pause' }); showPlay();
 }
 function seek(seconds) {
   if (!session) return;
@@ -277,11 +321,12 @@ function tick() {
   requestAnimationFrame(tick);
   const total = length(), pos = position();
   waves.draw({ pos, avail: session?.avail || 0, total, audible });
-  if (frame++ % 3) return;
+  if (frame++ % 2) return;
   $('time').textContent = `${clock(pos)} / ${clock(total)}`;
   if (document.activeElement !== $('seek') || play.on) { $('seek').max = total || 1; $('seek').value = pos; }
   if (play.on && play.starved && session && !session.total) $('time').textContent += '（分離待ち）';
   showLevels();
+  const wait = play.on ? play.starved ? 'つづきを分離しています' : '' : waiting; $('wait').hidden = !wait; if (wait && $('waitTitle').textContent !== wait) $('waitTitle').textContent = wait;
 }
 setInterval(() => { if (session?.video && session.avail) video.sync(videoTime(session, position()), play.on && !play.starved); }, 250);
 
@@ -295,7 +340,7 @@ function newSession(title, { expect = 0, live = false, videoId: id = '' } = {}) 
   send({ type: 'clear' }); send({ type: 'loop', loop: $('loop').checked }); audio?.renderer.port.postMessage({ type: 'reset' });
   $('title').textContent = title; $('speed').textContent = '';
   for (const id of ['play', 'stop', 'seek']) $(id).disabled = true;
-  draw(); syncTracks(); updateMix(); return session;
+  draw(); syncTracks(); updateMix(); forget(); return session;
 }
 function endSession() {
   if (!session) return;
@@ -307,7 +352,7 @@ function addChunk(s, { start, length, stems, peaks, rms }) {
   // 曲全体の大きさに比べて十分に聞こえる楽器だけを「鳴っている」とみなす（いちばん大きいところから -25 dB まで）。
   // それより小さいものは、ほとんどが分離の漏れ。一覧から外すだけで、音は消さない
   s.loud = Math.max(s.loud, rms[12]);
-  let changed = !s.avail;
+  const first = !s.avail; let changed = first;
   tracks.forEach((t, i) => {
     t.rms = Math.max(t.rms, rms[i]);
     // 静かな前奏のかすかな音で選ばれた楽器は、曲が大きくなったら外す
@@ -321,6 +366,7 @@ function addChunk(s, { start, length, stems, peaks, rms }) {
   s.avail = (start + length) / RATE;
   for (const id of ['play', 'stop', 'seek']) $(id).disabled = false;
   if (changed) mixChanged();
+  if (first) openShelf(false);
 }
 function finish(s, samples) { s.total = samples / RATE; send({ type: 'total', total: samples }); }
 /** 途切れずに最後まで鳴らせる見込みが立ったら、自動で再生を始める */
@@ -365,17 +411,16 @@ async function run(action) {
   const me = ++runs; setBusy(true);
   try { await action(me); }
   catch (e) { if (e.name !== 'AbortError' && me === runs) setStatus(`エラー: ${e.message}`); }
-  finally { if (me === runs) { setBusy(false); if (session) session.busy = false; } }
+  finally { if (me === runs) { waiting = ''; setBusy(false); if (session) session.busy = false; } }
 }
 function separation(s) { s.busy = true; return new Promise((resolve, reject) => { s.resolve = resolve; s.reject = reject; }); }
 
 /* ---------------- 音源ごとの入口 ---------------- */
 function check(response) { if (!response.ok) throw new Error(`HTTP ${response.status} (${response.url})`); return response; }
 const decode = data => new OfflineAudioContext(2, 1, RATE).decodeAudioData(data);
-const fetchAudio = async url => decode(await check(await fetch(url)).arrayBuffer());
 
 async function separateBytes(me, bytes, title, seconds) {
-  setStatus('音声を読み込み中…', -1);
+  waiting = '楽器に分けています'; setStatus('音声を読み込み中…', -1);
   const [buffer] = await Promise.all([decode(bytes).catch(() => { throw new Error('この形式の音声は読み込めません。'); }), ensureAudio()]);
   still(me);
   const n = Math.min(buffer.length, seconds ? Math.floor(seconds * RATE) : Infinity);
@@ -406,6 +451,7 @@ async function separateTab(me) {
   if (me !== runs) stop(); still(me);
   s = newSession(title, { live: true }); s.stopCapture = stop;
   const done = separation(s);
+  waiting = 'YouTube のタブで再生してください';
   w.postMessage({ type: 'start', id: s.id, quality: $('quality').value, live: true });
   setStatus('準備できました。YouTube のタブで再生してください。', -1);
   $('captureStop').hidden = false; $('captureStop').onclick = stop;
@@ -419,8 +465,8 @@ const link = new PlayerLink({
   onConnected: async () => { const { ctx } = await ensureAudio(); await link.attach(ctx); run(startVideo); },
   onAudio: feedVideo,
   onFailed: code => {
-    const s = session; if (s?.video) { runs++; endSession(); setBusy(false); }
-    setStatus([101, 150, 153].includes(code) ? 'この動画は見つからないか、埋め込みでの再生が許可されていません。YouTube で開けるなら、下の「別のタブから取り込む」を使ってください。' : `YouTube でこの動画を再生できません（${code}）。URL を確かめてください。`);
+    waiting = ''; const s = session; if (s?.video) { runs++; endSession(); setBusy(false); }
+    setStatus([101, 150, 153].includes(code) ? 'この動画は見つからないか、埋め込みでの再生が許可されていません。YouTube で開けるなら、「使い方」のいちばん下の方法を使ってください。' : `YouTube でこの動画を再生できません（${code}）。URL を確かめてください。`);
     if ([101, 150, 153].includes(code)) $('byTab').open = true;
   },
   onClosed: () => { if (session?.video && !session.closing) closeFeed(session); },
@@ -430,10 +476,10 @@ const videoId = url => new URL(youtubeVideoURL(url)).searchParams.get('v');
 function playUrl() {
   let id; try { id = videoId($('url').value); } catch { setStatus('YouTube 動画の URL を入力してください。'); return; }
   if (!navigator.gpu) return;
-  wanted = id;
+  wanted = id; openShelf(false);
   try {
     if (link.open(id)) { run(startVideo); return; }
-    runs++; endSession(); setBusy(false); ensureAudio().catch(e => setStatus(`エラー: ${e.message}`)); getWorker().postMessage({ type: 'load' });
+    runs++; endSession(); setBusy(false); setPlaying(false); waiting = '小さなウィンドウで「許可」を押してください'; ensureAudio().catch(e => setStatus(`エラー: ${e.message}`)); getWorker().postMessage({ type: 'load' });
     setStatus('小さな再生ウィンドウが開きました。その中の「許可して再生」を押し、続く Chrome の確認で「許可する」を押してください。', -1);
   } catch (e) { setStatus(e.message); }
 }
@@ -442,7 +488,7 @@ async function startVideo() {
   Object.assign(s, { got: 0, limit: Number($('length').value), anchors: [], odd: 0 });
   s.stopCapture = () => { link.pause(); closeFeed(s); }; $('captureStop').hidden = false; $('captureStop').onclick = s.stopCapture;
   const done = separation(s); w.postMessage({ type: 'start', id: s.id, quality: $('quality').value });
-  setStatus('YouTube の再生を待っています…', -1); link.load(s.video);
+  waiting = 'もうすぐ鳴ります'; setStatus('YouTube の再生を待っています…', -1); link.load(s.video);
   await done; setStatus(s.avail ? '最後まで分離しました。どこからでも聴き直せます。別の URL を入れると次の曲に切り替わります。' : '音を取り込めませんでした。もう一度「▶ 再生」を押してください。');
 }
 function closeFeed(s) {
@@ -453,7 +499,7 @@ function feedVideo(left, right, info) {
   const s = session; if (!s?.video || s.closing || !info.ready) return;
   if (info.state === 0) { closeFeed(s); return; }
   if (info.state !== 1) return; // 読み込み待ちや一時停止の間は取り込まない
-  if (!s.expect && info.duration > 1) { s.expect = s.limit ? Math.min(s.limit, info.duration) : info.duration; if (info.title) $('title').textContent = info.title; }
+  if (!s.expect && info.duration > 1) { s.expect = s.limit ? Math.min(s.limit, info.duration) : info.duration; if (info.title) $('title').textContent = info.title; remember(s.video, info.title || s.video); }
   // 取り込んだ音の位置と動画の時刻の対応。動画側で飛ばされたら、そこから新しい対応にする
   const at = s.got / RATE, off = info.time - at, last = s.anchors.at(-1);
   if (!last || Math.abs(off - last.off) > .6 && ++s.odd > 3) { s.anchors.push({ at, off, n: 1 }); s.odd = 0; }
@@ -463,72 +509,78 @@ function feedVideo(left, right, info) {
   s.got += left.length; worker.postMessage({ type: 'audio', id: s.id, left, right }, [left.buffer, right.buffer]);
   if (s.limit && s.got >= s.limit * RATE) s.stopCapture();
 }
-setInterval(() => { const s = session; if (s?.video && !s.closing && s.got) { const i = link.info(); if (i.ready && i.state === 0) closeFeed(s); } }, 500);
+setInterval(() => {
+  const s = session; if (!s?.video || s.closing) { $('showPlayer').hidden = link.live || !waiting || !link.win || link.win.closed; return; }
+  const i = link.info(); if (s.got && i.ready && i.state === 0) { closeFeed(s); return; }
+  // YouTube の広告。飛ばすかどうかは見ている人が決めるので、知らせてウィンドウを出せるようにするだけ
+  if (i.ad !== !!s.ad) { s.ad = i.ad; if (waiting) waiting = i.ad ? '広告のあとに始まります' : 'もうすぐ鳴ります'; if (i.ad) setStatus('再生ウィンドウで YouTube の広告が流れています。「スキップ」が出たら、そこで押せます。', -1); else if (!s.got) setStatus('取り込み中… 最初の音が出るまで数秒かかります。', -1); }
+  $('showPlayer').hidden = !s.ad;
+}, 500);
+$('showPlayer').onclick = () => link.front();
 function videoTime(s, pos) { const a = s.anchors.findLast(x => x.at <= pos + .01); return a ? Math.max(0, pos + a.off) : null; }
-async function loadDemo(me) {
-  const index = Number($('examples').value), e = examples[index]; if (!e) throw new Error('公式サンプルを選択してください。');
-  setStatus('公式の分離済みサンプルを読み込み中…', -1);
-  const [pairs] = await Promise.all([Promise.all(Object.entries(e.stems).map(async ([key, path]) => [key, await fetchAudio(new URL(path, demoBase))])), ensureAudio()]);
-  still(me);
-  const length = Math.min(...pairs.map(([, b]) => b.length)), stems = Array(12).fill(null), peaks = Array(12).fill(null), rms = new Float32Array(13), mix = new Float32Array(length);
-  for (const [key, buffer] of pairs) {
-    const pcm = new Int16Array(length), bars = new Uint8Array(Math.ceil(length / BIN)), ch = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)); let sum = 0;
-    for (let i = 0; i < length; i++) {
-      let v = 0; for (const c of ch) v += c[i] / ch.length;
-      sum += v * v; mix[i] += v; pcm[i] = limit(Math.round(v * 16384), -32767, 32767); bars[i / BIN | 0] = Math.max(bars[i / BIN | 0], Math.min(255, Math.ceil(Math.sqrt(Math.abs(v)) * 220)));
-    }
-    const i = byId[key].i; stems[i] = pcm; peaks[i] = bars; rms[i] = Math.sqrt(sum / length);
-  }
-  rms[12] = Math.sqrt(mix.reduce((a, v) => a + v * v, 0) / length);
-  $('loop').checked = true;
-  const s = newSession(`公式 #${index + 1} · ${Object.keys(e.stems).map(label).join(' / ')}`);
-  addChunk(s, { start: 0, length, stems, peaks, rms }); finish(s, length);
-  setStatus('公式の分離結果を再生しています。'); await setPlaying(true);
-}
-
 /* ---------------- 画面の操作 ---------------- */
 for (const t of tracks) makeTrack(t);
 const waves = new Waves({ tracks, overview: $('overview'), ruler: $('ruler'), onSeek: seconds => seek(seconds) });
-layout('stage');
-for (const button of document.querySelectorAll('[data-tab]')) button.addEventListener('click', () => { for (const b of document.querySelectorAll('[data-tab]')) { const same = b === button; b.setAttribute('aria-selected', same); $(b.dataset.tab).hidden = !same; } $('showVideo').parentElement.hidden = button.dataset.tab !== 'youtube'; });
-for (const [name, id] of youtubeSamples) $('youtubeExamples').add(new Option(name, `https://www.youtube.com/watch?v=${id}`));
-$('youtubeExamples').addEventListener('change', () => { $('url').value = $('youtubeExamples').value; $('url').dispatchEvent(new Event('input')); });
-$('youtubeForm').addEventListener('submit', e => { e.preventDefault(); playUrl(); });
+layout('stage'); forget();
+/* 曲えらび。一覧と、再生した動画の履歴（このブラウザの中だけに保存） */
+const HISTORY = 'spatial-stems-history', LIMIT = 20, RECENT = '🕘 履歴'; let genre = Object.keys(SONGS)[0], removed = null;
+const recent = () => { try { return JSON.parse(localStorage.getItem(HISTORY)) || []; } catch { return []; } };
+const keep = list => { try { localStorage.setItem(HISTORY, JSON.stringify(list.slice(0, LIMIT))); } catch { /* 保存できない設定のとき */ } };
+function remember(id, title) { keep([{ id, title }, ...recent().filter(v => v.id !== id)]); if (genre === RECENT) showShelf(); }
+function erase(id) { removed = recent(); keep(id ? removed.filter(v => v.id !== id) : []); showShelf(); }
+const node = (tag, more, ...inside) => { const el = Object.assign(document.createElement(tag), more); el.append(...inside); return el; };
+function card(id, title, by, history) {
+  const pick = node('button', { className: 'pick', title: by ? `${title} — ${by}` : title, onclick: () => { $('url').value = `https://www.youtube.com/watch?v=${id}`; playUrl(); } }, node('img', { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: '', loading: 'lazy' }), node('span', {}, node('b', { textContent: title }), node('small', { textContent: by })));
+  pick.setAttribute('aria-current', String(session?.video === id)); const box = node('div', { className: 'card' }, pick); box.dataset.video = id;
+  if (history) { const x = node('button', { className: 'erase', textContent: '×', title: '履歴から消す', onclick: () => erase(id) }); x.setAttribute('aria-label', `${title} を履歴から消す`); box.append(x); }
+  return box;
+}
+function showShelf() {
+  $('genres').replaceChildren(...[RECENT, ...Object.keys(SONGS)].map(name => { const b = node('button', { textContent: name, onclick: () => { genre = name; removed = null; showShelf(); openShelf(true); $('shelf').scrollLeft = 0; } }); b.setAttribute('aria-pressed', String(name === genre)); return b; }));
+  if (genre !== RECENT) { $('shelf').replaceChildren(...SONGS[genre].map(([id, title, by]) => card(id, title, by))); return; }
+  const list = recent(), tools = node('div', { className: 'tools' });
+  if (list.length) tools.append(node('button', { id: 'eraseAll', textContent: '🗑 全部消す', onclick: () => erase() }));
+  if (removed) tools.append(node('button', { id: 'eraseUndo', textContent: '↩ 消したのを戻す', onclick: () => { keep(removed); removed = null; showShelf(); } }));
+  $('shelf').replaceChildren(...list.map(v => card(v.id, v.title, '', true)), ...(list.length ? [] : [node('p', { textContent: '再生した動画が、新しい順に 20 件までここに並びます。' })]), ...(tools.childElementCount ? [tools] : []));
+}
+function openShelf(open) { $('shelf').hidden = $('genres').hidden = !open; $('shelfToggle').setAttribute('aria-expanded', String(open)); }
+$('shelfToggle').onclick = () => { const open = $('shelf').hidden; if (open) showShelf(); openShelf(open); };
+showShelf();
+document.addEventListener('pointerdown', e => { for (const m of document.querySelectorAll('.menu[open]')) if (!m.contains(e.target)) m.open = false; });
+$('youtubeForm').addEventListener('submit', e => { e.preventDefault(); $('url').blur(); playUrl(); });
 // 再生ウィンドウがつながっていれば、違う URL を入れるだけで次の曲へ移る
 let typing;
 $('url').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { let id; try { id = videoId($('url').value); } catch { return; } if (link.live && !(session?.video === id && !session.total)) playUrl(); }, 500); });
 $('showVideo').onchange = () => { video.on = $('showVideo').checked; video.show(session?.video || ''); };
 $('openYoutube').onclick = () => { try { window.open(youtubeVideoURL($('url').value), '_blank', 'noopener'); setStatus('動画のタブを開きました。この画面に戻って ② を押してください。'); } catch { setStatus('YouTube 動画の URL を入力してください。'); } };
 $('loadYoutube').onclick = () => run(separateTab);
-$('loadFile').onclick = () => run(async me => { const file = $('audioFile').files[0]; if (!file) throw new Error('音声ファイルを選択してください。'); await separateBytes(me, await file.arrayBuffer(), file.name, Number($('length').value)); });
-$('loadDemo').onclick = () => run(loadDemo);
-$('nextDemo').onclick = () => { if (examples.length) { $('examples').value = (Number($('examples').value) + 1) % examples.length; run(loadDemo); } };
-$('separateDemo').onclick = () => run(async me => {
-  const index = Number($('examples').value), e = examples[index]; if (!e) throw new Error('公式サンプルを選択してください。');
-  $('loop').checked = true; setStatus('公式のミックス音源を取得中…', -1);
-  await separateBytes(me, await check(await fetch(new URL(e.mixture, demoBase))).arrayBuffer(), `この PC で分離 · 公式 #${index + 1}`);
-});
-$('cancel').onclick = () => { const s = session; runs++; endSession(); setBusy(false); if (s?.avail) finish(s, Math.round(s.avail * RATE)); setStatus(s?.avail ? '中止しました。分離できたところまで再生できます。' : '中止しました。'); };
+$('audioFile').onchange = () => run(async me => { const file = $('audioFile').files[0]; if (!file) return; await separateBytes(me, await file.arrayBuffer(), file.name, Number($('length').value)); $('audioFile').value = ''; });
+$('cancel').onclick = () => { const s = session; runs++; waiting = ''; endSession(); setBusy(false); if (s?.avail) finish(s, Math.round(s.avail * RATE)); setStatus(s?.avail ? '中止しました。分離できたところまで再生できます。' : '中止しました。'); };
 $('play').onclick = () => setPlaying(!play.on).catch(e => setStatus(`再生エラー: ${e.message}`));
 $('stop').onclick = () => { setPlaying(false); seek(0); };
 $('seek').addEventListener('input', () => seek(Number($('seek').value)));
 $('loop').onchange = () => send({ type: 'loop', loop: $('loop').checked });
 $('hideQuiet').onchange = syncTracks;
-$('stageLayout').onclick = () => layout('stage'); $('circleLayout').onclick = () => layout('circle'); $('randomLayout').onclick = () => layout('random');
-$('resetMix').onclick = () => { for (const t of tracks) Object.assign(t, { mute: false, db: 0 }), setEffect(t, { ...NEUTRAL }); setAll(false); };
+for (const kind of ['stage', 'circle', 'random']) $(`${kind}Layout`).onclick = () => act('', () => layout(kind));
+$('resetMix').onclick = resetAll; $('undo').onclick = undo; $('redo').onclick = redo;
 $('allOn').onclick = () => setAll(false); $('allOff').onclick = () => setAll(true); $('invert').onclick = () => choose(t => !t.mute);
 $('zoom').onchange = () => { waves.seconds = Number($('zoom').value); };
-// 1〜9: そのパートのオン・オフ、Shift を足すと「これだけ」、0: 全部オン、-: 全部オフ、スペース: 再生と一時停止
+// 1〜9: その楽器のオン・オフ、Shift を足すと「これだけ」、0: 全部オン、-: 全部オフ、スペース: 再生と一時停止
+// F: エフェクトを開く、R: 選んだ楽器を戻す（Shift で全部）、Ctrl+Z / Ctrl+Y: 元に戻す・やり直す
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input:not([type=range]):not([type=checkbox]),select,textarea')) return;
+  if (e.altKey || e.target.closest('input:not([type=range]):not([type=checkbox]),textarea')) return;
+  if (e.ctrlKey || e.metaKey) { if (e.code === 'KeyZ') (e.shiftKey ? redo : undo)(); else if (e.code === 'KeyY') redo(); else return; e.preventDefault(); return; }
+  if (e.target.closest('select')) return;
   const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
   if (n === '0') setAll(false);
   else if (e.code === 'Minus' || e.code === 'NumpadSubtract') setAll(true);
-  else if (n) { const t = tracks.filter(x => x.heard)[n - 1]; if (t) { if (e.shiftKey) isolate('only', t); else toggle(t); } }
+  else if (n) { const t = tracks.filter(x => x.heard)[n - 1]; if (t) { if (e.shiftKey) isolate('only', t); else toggle(t); reveal(t); } }
+  else if (e.code === 'KeyR' && !e.repeat) { if (e.shiftKey) resetAll(); else if (selected?.heard) resetPart(selected); else toast('先に楽器を選んでください'); }
+  else if (e.code === 'KeyF' && !e.repeat) { if (selected?.heard) { fxOpen = !fxOpen; syncTracks(); reveal(selected); } else toast('先に楽器を選んでください'); }
   else if (e.code === 'Space' && !e.target.closest('button,summary,[type=checkbox]')) $('play').click(); else return;
   e.preventDefault();
 });
-for (const id of ['volume', 'yaw', 'spatial', 'room']) $(id).addEventListener('input', () => { $('volumeValue').textContent = `${$('volume').value} dB`; $('yawValue').textContent = `${$('yaw').value}°`; updateMix(); draw(); });
-fetch(`examples.json${version}`).then(check).then(r => r.json()).then(data => { examples = data; $('examples').replaceChildren(...data.map((e, i) => new Option(`${String(i + 1).padStart(2, '0')} · ${label(e.anchor)} / ${Object.keys(e.stems).map(label).join('・')}`, i))); }).catch(e => setStatus(e.message));
-if (!navigator.gpu) setStatus('このブラウザは WebGPU に対応していません。最新の Chrome / Edge で開いてください（公式デモの試聴はできます）。');
+const showSettings = () => { $('volumeValue').textContent = `${$('volume').value} dB`; $('yawValue').textContent = `${$('yaw').value}°`; $('roomValue').textContent = `${$('roomAmount').value}%`; $('roomSize').hidden = $('room').value === 'none'; };
+for (const id of ['volume', 'yaw', 'spatial', 'room', 'roomAmount']) $(id).addEventListener('input', () => act(id, () => { showSettings(); updateMix(); draw(); }));
+if (!navigator.gpu) setStatus('このブラウザは WebGPU に対応していません。最新の Chrome / Edge で開いてください。');
 tick();

@@ -1,6 +1,6 @@
 // YouTube の再生。音は小さな再生ウィンドウ (player.html) が鳴らして取り込み、
 // 映像は、この画面に埋め込んだ消音の同じ動画を、分離した音の位置に合わせて動かす。
-import { tapStream } from './tab-audio.js?v=15adb6728f';
+import { tapStream } from './tab-audio.js?v=c009fcced8';
 
 /** 再生ウィンドウとのつなぎ役。一度許可すれば、曲を変えても使い続けられる */
 export class PlayerLink {
@@ -24,6 +24,8 @@ export class PlayerLink {
     this.stop = await tapStream(ctx, this.stream, (l, r) => this.onAudio(l, r, this.info()), () => { this.live = false; this.onClosed(); });
   }
   load(id) { this.win.stems.load(id); window.focus(); }
+  /** 再生ウィンドウを前に出す（クリックの直後に呼ぶ） */
+  front() { try { this.win?.focus(); } catch { /* 閉じられた後 */ } }
   pause() { try { this.win?.stems?.pause(); } catch { /* 閉じられた後 */ } }
   info() { try { return this.win.stems.info(); } catch { return { ready: false, state: -1, time: 0, duration: 0, title: '' }; } }
 }
@@ -48,7 +50,9 @@ export class Video {
   sync(time, playing) {
     if (!this.ready || !this.id || !this.on || time === null) return;
     const p = this.player, state = p.getPlayerState(), now = performance.now(), off = p.getCurrentTime() - time;
+    this.box.classList.toggle('ad', playing && state === -1); // 広告の間だけ、「スキップ」を押せるようにする
     if (!playing) { if (state === 1) p.pauseVideo(); if (Math.abs(off) > .3 && now - this.at > 700 && state !== 5) { this.at = now; p.seekTo(time, true); } this.settle = false; return; }
+    if (state === -1 && now - this.at < 1500) return; // 映像側の広告が終わるのを待つ
     if (state !== 1 && state !== 3) { p.seekTo(Math.max(0, time), true); p.playVideo(); this.at = now; this.settle = true; return; }
     if (state !== 1 || now - this.at < 1800) return;
     if (this.settle) { this.lead = Math.max(0, Math.min(1.5, this.lead - off)); this.settle = false; } // 頭出しにかかる時間を覚える

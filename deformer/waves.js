@@ -50,7 +50,7 @@ export class Waves {
   drawRuler() {
     const f = fit(this.ruler); if (!f) return; const { c, w, h, ratio } = f, { from, scale } = this.view(w);
     const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s * scale > 46 * ratio) || 1200;
-    c.font = `${10 * ratio}px system-ui,sans-serif`; c.fillStyle = '#8fa1ae';
+    c.font = `${10 * ratio}px system-ui,sans-serif`; c.fillStyle = '#c3b4ea';
     for (let s = Math.max(0, Math.ceil(from / step) * step); (s - from) * scale < w; s += step) { const x = (s - from) * scale; c.fillRect(x, h * .62, ratio, h * .38); c.fillText(clock(s), x + 4 * ratio, h * .8); }
     c.fillStyle = '#fff'; const x = (this.pos - from) * scale; c.beginPath(); c.moveTo(x - 5 * ratio, 0); c.lineTo(x + 5 * ratio, 0); c.lineTo(x, 7 * ratio); c.fill();
   }
@@ -61,12 +61,12 @@ export class Waves {
     // 小さいパートも形が見えるよう、少しだけ引き伸ばす
     const size = h * .47 / Math.max(t.top, full * .4);
     const beat = [1, 5, 10, 30, 60, 300].find(s => s * scale > 40 * ratio) || 600;
-    c.fillStyle = '#1d262f'; for (let s = Math.max(0, Math.ceil(from / beat) * beat); (s - from) * scale < w; s += beat) c.fillRect((s - from) * scale, 0, ratio, h);
+    c.fillStyle = '#33225f'; for (let s = Math.max(0, Math.ceil(from / beat) * beat); (s - from) * scale < w; s += beat) c.fillRect((s - from) * scale, 0, ratio, h);
     // 本の区切りを曲の時刻にそろえるので、流れても形がちらつかない
     for (let k = Math.max(0, Math.floor(from * PER / group)); ; k++) {
       const x = k * gw - from * scale; if (x > w || k * group >= end) break;
       const a = Math.max(ratio * .75, loudest(t.bars, k * group, (k + 1) * group) * size);
-      c.fillStyle = on ? t.color : '#6c7a86'; c.globalAlpha = x + gw < head ? .5 : on ? 1 : .5;
+      c.fillStyle = on ? t.color : '#8d78c9'; c.globalAlpha = x + gw < head ? .5 : on ? 1 : .5;
       c.fillRect(x, mid - a, Math.max(ratio, gw - ratio), a * 2);
     }
     c.globalAlpha = 1; c.fillStyle = '#fff'; c.fillRect(head - ratio * .75, 0, ratio * 1.5, h);
@@ -77,12 +77,12 @@ export class Waves {
       this.cacheKey = key; Object.assign(this.cache, { width: w, height: h }); const d = this.cache.getContext('2d'), step = 3 * ratio, per = total * PER / w;
       for (let x = 0; total && x < avail / total * w; x += step) {
         let top = 0, color = ''; for (const t of this.tracks) { if (!t.heard) continue; const v = loudest(t.bars, Math.floor(x * per), Math.max(Math.floor(x * per) + 1, Math.floor((x + step) * per))); if (v > top) { top = v; color = t.color; } }
-        const a = Math.max(ratio, top / 220 * h * .48); d.fillStyle = color || '#3a4752'; d.fillRect(x, h / 2 - a, step - ratio, a * 2);
+        const a = Math.max(ratio, top / 220 * h * .48); d.fillStyle = color || '#55409a'; d.fillRect(x, h / 2 - a, step - ratio, a * 2);
       }
     }
     if (this.cache.width) c.drawImage(this.cache, 0, 0);
     if (!total) return;
-    const x = this.pos / total * w; c.fillStyle = '#10141999'; c.fillRect(0, 0, x, h);
+    const x = this.pos / total * w; c.fillStyle = '#20134099'; c.fillRect(0, 0, x, h);
     if (this.seconds && this.seconds < total) { const { from } = this.view(w); c.strokeStyle = '#ffffff88'; c.lineWidth = ratio; c.strokeRect(from / total * w, ratio / 2, Math.max(4 * ratio, this.seconds / total * w), h - ratio); }
     c.fillStyle = '#fff'; c.fillRect(x - ratio, 0, ratio * 2, h);
   }

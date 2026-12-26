@@ -3,42 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DeFormer | Binaural Lab</title>
-  <link rel="stylesheet" href="style.css?v=15adb6728f">
+  <title>Spatial Stems | Binaural Lab</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=c009fcced8">
 </head>
 <body>
-<header><a href="../" class="back">← Binaural Lab</a><span>研究デモ / MUSIC SOURCE SEPARATION</span><a href="https://facebookresearch.github.io/DeFormer/" target="_blank" rel="noopener">DeFormer ↗</a></header>
-<main>
-  <div class="intro"><div><h1>Spatial Stems<span>.</span></h1><p>音楽を12種類の楽器・声に分離し、イヤホンで自由な位置から聴く。</p></div><div class="headphones">♫　ヘッドホン推奨</div></div>
-  <section class="source panel">
-    <nav class="tabs" aria-label="音源の種類"><button data-tab="youtube" aria-selected="true">YouTube</button><button data-tab="file" aria-selected="false">音声ファイル</button><button data-tab="demo" aria-selected="false">公式デモ</button></nav>
-    <div id="youtube" class="tab">
-      <form id="youtubeForm" novalidate class="source-row"><label>YouTube URL<input type="url" id="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label><button id="playYoutube" class="primary">▶ 再生</button></form>
-      <label class="inline">サンプル <select id="youtubeExamples"><option value="">選択してください</option></select></label>
-      <p class="hint">最初だけ小さな再生ウィンドウが開くので、「許可して再生」を押し、続く Chrome の確認で「許可する」を押します。ウィンドウは閉じずに後ろへ回して構いません。次からは、違う URL を入れるだけで切り替わります。</p>
-      <details id="byTab" class="hint"><summary>埋め込みできない動画のとき（別のタブから取り込む）</summary>
-        <div class="tab-buttons"><button id="openYoutube">① YouTube を開く ↗</button><button id="loadYoutube">② タブの音を取り込む</button></div>
-        <ol class="steps"><li>① で動画のタブを開き、一時停止して先頭に戻します。</li><li>この画面に戻って ② を押し、YouTube のタブを選んで「タブの音声も共有する」をオンにします。</li><li>YouTube 側で再生すると、数秒遅れで分離した音がこの画面から鳴ります。</li></ol></details>
-    </div>
-    <div id="file" class="tab" hidden><div class="source-row"><label>音声・動画ファイル<input type="file" id="audioFile" accept="audio/*,video/mp4,video/webm,.wav,.flac,.mp3,.m4a,.ogg,.webm"></label><button id="loadFile" class="primary">分離して再生</button></div><p class="hint">ファイルはどこにも送信されません。先頭から順に分離し、できた分からすぐ再生します。</p></div>
-    <div id="demo" class="tab" hidden><div class="source-row"><label>DeFormer の公式サンプル（4 秒）<select id="examples"><option>読み込み中…</option></select></label><button id="loadDemo" class="primary">試聴する</button><button id="nextDemo">次の曲 →</button><button id="separateDemo">この PC で分離し直す</button></div><p class="hint">「試聴する」は公式の分離結果、「この PC で分離し直す」は同じ曲をブラウザ内で分離した結果を鳴らします。</p></div>
-    <div class="settings" id="settings"><label>音質<select id="quality"><option value="auto" selected>自動（再生に間に合う範囲で最良）</option><option value="high">高音質（時間がかかっても 12 楽器）</option><option value="fast">高速（目立つ 6 楽器だけ）</option></select></label><label>長さ<select id="length"><option value="0" selected>最後まで</option><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">60 秒</option></select></label><label class="check"><input type="checkbox" id="showVideo" checked> 映像を表示</label><p class="hint">初回だけモデル（88 MB）を読み込みます。2 回目からはブラウザに保存したものを使います。</p></div>
-    <div class="status-line"><span id="status" role="status" aria-live="polite">YouTube のタブか音声ファイルを選んでください。</span><span id="speed"></span><progress id="progress" hidden></progress><button id="captureStop" hidden>取り込みを終える</button><button id="cancel" hidden>中止</button></div>
-  </section>
-  <div class="workspace">
-    <section class="panel stage"><div id="video" class="video" hidden></div><div class="section-title"><div><h2>音場</h2><p>ドラッグして移動、ホイールで高さを変更</p></div><div class="layout-buttons"><button id="stageLayout">ステージ</button><button id="circleLayout">円周</button><button id="randomLayout">ランダム</button></div></div>
-      <div class="transport"><button id="play" class="primary" disabled>▶ 再生</button><button id="stop" disabled aria-label="先頭に戻して止める">■</button><span id="time">0:00 / 0:00</span><input type="range" id="seek" min="0" max="1" value="0" step="0.01" aria-label="再生位置" disabled><label class="check"><input type="checkbox" id="loop"> ループ</label></div>
-      <div class="scene"><svg id="scene" viewBox="0 0 500 450" aria-label="楽器の空間配置"></svg><span class="front">前方</span><span class="rear">後方</span><span class="left">左</span><span class="right">右</span></div>
-      <div class="sound-settings"><label>音量 <input type="range" id="volume" min="-40" max="0" value="-12" step="1"><output id="volumeValue">−12 dB</output></label><label>頭の向き <input type="range" id="yaw" min="-180" max="180" value="0"><output id="yawValue">0°</output></label><label class="check"><input type="checkbox" id="spatial" checked> 立体音響</label><label class="check"><input type="checkbox" id="room" checked> 室内反射</label></div>
-    </section>
-    <section class="panel mixer"><div class="section-title"><div><h2>パート <span id="stemCount"></span></h2><p id="title">音源を読み込んでください</p></div><div class="layout-buttons"><label class="check small"><input type="checkbox" id="hideQuiet" checked> 鳴っていないものを隠す</label><button id="resetMix" title="音量・ミュート・エフェクトを元に戻す">リセット</button></div></div>
-      <div id="timeline" hidden><div class="playing"><span class="switches"><button id="allOn">全部オン</button><button id="allOff">全部オフ</button><button id="invert" title="オンとオフを入れ替える">反転</button></span><b id="playing" class="now" title="鳴らしているもの"></b><label>波形の幅 <select id="zoom"><option value="5">5 秒</option><option value="10" selected>10 秒</option><option value="20">20 秒</option><option value="60">1 分</option><option value="0">曲全体</option></select></label></div>
-      <div id="chips" role="group" aria-label="鳴らすパート"></div>
-      <canvas id="overview" aria-label="曲全体の波形"></canvas><canvas id="ruler" aria-hidden="true"></canvas></div>
-      <div id="tracks"></div><p id="quiet" class="quiet" hidden></p><div class="track-hint">波形はつかんで左右に動かすか、クリックで移動できます。上の細い帯は曲全体です。<br>上のボタンは、押したままなぞるとまとめて切り替わります。<br>キー: 1〜9 = オン・オフ　Shift + 1〜9 = これだけ　0 = 全部オン　- = 全部オフ　スペース = 再生・一時停止</div></section>
+<header class="top">
+  <div class="bar">
+    <a href="../" class="back" title="Binaural Lab へ戻る" aria-label="Binaural Lab へ戻る">←</a><h1>Spatial Stems</h1>
+    <form id="youtubeForm" novalidate><input type="url" id="url" aria-label="YouTube の URL" placeholder="YouTube の URL を貼る" autocomplete="off"><button id="playYoutube" class="primary">▶ 再生</button></form>
+    <label class="button" id="pickFile" title="音声・動画ファイルを開く。どこにも送信されません"><span aria-hidden="true">📁</span><b>ファイル</b><input type="file" id="audioFile" accept="audio/*,video/mp4,video/webm,.wav,.flac,.mp3,.m4a,.ogg,.webm"></label>
+    <details class="menu"><summary class="button" title="設定"><span aria-hidden="true">⚙️</span><b>設定</b></summary><div>
+      <label>音質<select id="quality"><option value="auto" selected>自動（間に合う範囲で最良）</option><option value="high">高音質（時間がかかっても）</option><option value="fast">高速（目立つ 6 楽器だけ）</option></select></label>
+      <label>長さ<select id="length"><option value="0" selected>最後まで</option><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">60 秒</option></select></label>
+      <label class="check"><input type="checkbox" id="showVideo" checked> 映像を表示</label>
+      <label class="check"><input type="checkbox" id="hideQuiet" checked> 鳴っていない楽器を隠す</label></div></details>
+    <details class="menu" id="byTab"><summary class="button" title="使い方"><span aria-hidden="true">❓</span><b>使い方</b></summary><div class="help">
+      <h2>はじめて使うとき</h2><p>最初だけ小さな再生ウィンドウが開きます。「許可して再生」を押し、続く Chrome の確認で「許可する」を押してください。そのウィンドウは閉じずに後ろへ回します。モデル（88 MB）の読み込みも最初だけです。</p>
+      <h2>楽器をさわる</h2><p>左の楽器は、押すと選択、もう一度押すと眠ります（音が消えます）。寝ている楽器は押すと起きます。ドラッグで移動、ホイールで高さ。右のボタンは、押したままなぞるとまとめて切り替わります。波形はつかんで動かせます。</p>
+      <h2>キー</h2><dl><dt>1〜9</dt><dd>その楽器をオン・オフ</dd><dt>Shift + 1〜9</dt><dd>それだけ鳴らす</dd><dt>0 ／ -</dt><dd>全部オン ／ 全部オフ</dd><dt>F</dt><dd>選んだ楽器のエフェクトを開く</dd><dt>R ／ Shift + R</dt><dd>選んだ楽器 ／ 全部をリセット</dd><dt>Ctrl + Z ／ Ctrl + Y</dt><dd>元に戻す ／ やり直す</dd><dt>スペース</dt><dd>再生・一時停止</dd></dl>
+      <h2>埋め込みで再生できない動画</h2><div class="tab-buttons"><button id="openYoutube">① YouTube を開く</button><button id="loadYoutube">② タブの音を取り込む</button></div>
+      <p>① で開いた動画を一時停止して先頭に戻し、この画面で ② を押します。YouTube のタブを選び「タブの音声も共有する」をオンにしてから、動画を再生します。</p></div></details>
   </div>
-  <footer>DeFormer (Or Tal / Yossi Adi, Meta FAIR / HUJI) · CC BY-NC 4.0 · <a href="https://github.com/facebookresearch/DeFormer">Code</a> · <a href="https://huggingface.co/facebook/DeFormer">Weights</a> · SADIE II KU100 / Binaural Lab</footer>
+  <div class="line"><button id="shelfToggle" aria-expanded="true" aria-controls="shelf">🎵 曲をえらぶ</button><div id="genres" role="group" aria-label="曲の種類"></div>
+    <span id="status" role="status" aria-live="polite">曲をえらぶか、YouTube の URL を貼ってください。</span><span id="speed"></span><progress id="progress" hidden></progress><button id="captureStop" hidden>取り込みを終える</button><button id="cancel" hidden>中止</button></div>
+  <div id="shelf"></div>
+</header>
+<main>
+  <section class="panel stage"><div class="screen"><div id="video" class="video" hidden></div><div id="wait" hidden><span class="band" aria-hidden="true"><i>🥁</i><i>🎤</i><i>🎸</i><i>🎹</i><i>🎷</i></span><b id="waitTitle"></b><span id="waitNote"></span><progress id="waitBar"></progress><button id="showPlayer" hidden>再生ウィンドウを前に出す</button></div></div>
+    <div class="transport"><button id="play" class="primary" disabled>▶ 再生</button><button id="stop" disabled aria-label="先頭に戻して止める">■</button><span id="time">0:00 / 0:00</span><input type="range" id="seek" min="0" max="1" value="0" step="0.01" aria-label="再生位置" disabled><label class="check"><input type="checkbox" id="loop"> ループ</label></div>
+    <div class="scene"><svg id="scene" viewBox="0 0 500 450" aria-label="楽器の空間配置"></svg><div class="layouts" role="group" aria-label="並べ方"><button id="stageLayout">ステージ</button><button id="circleLayout">円周</button><button id="randomLayout">🎲 ランダム</button></div></div>
+    <div class="sound-settings"><label>音量 <input type="range" id="volume" min="-40" max="0" value="-12" step="1"><output id="volumeValue">−12 dB</output></label><label>頭の向き <input type="range" id="yaw" min="-180" max="180" value="0"><output id="yawValue">0°</output></label><label class="check"><input type="checkbox" id="spatial" checked> 立体音響</label><label>部屋 <select id="room"><option value="none">響かせない</option><option value="studio" selected>スタジオ</option><option value="live">ライブハウス</option><option value="hall">大ホール</option></select></label><label id="roomSize">響き <input type="range" id="roomAmount" min="0" max="100" value="50"><output id="roomValue">50%</output></label></div>
+  </section>
+  <section class="panel mixer">
+    <div class="song"><b id="title">曲をえらぶと、ここに楽器が並びます</b><span id="stemCount"></span><span class="history"><button id="undo" title="元に戻す（Ctrl + Z）" aria-label="元に戻す" disabled>↩</button><button id="redo" title="やり直す（Ctrl + Y）" aria-label="やり直す" disabled>↪</button><button id="resetMix" title="音量・オンオフ・エフェクトを全部戻す（Shift + R）">リセット</button></span></div>
+    <div id="timeline" hidden><div id="chips" role="group" aria-label="鳴らす楽器"></div>
+      <div class="playing"><span class="switches"><button id="allOn">全部オン</button><button id="allOff">全部オフ</button><button id="invert" title="オンとオフを入れ替える">反転</button></span><b id="playing" class="now" title="鳴らしているもの"></b><label>波形 <select id="zoom" aria-label="波形の幅"><option value="5">5 秒</option><option value="10" selected>10 秒</option><option value="20">20 秒</option><option value="60">1 分</option><option value="0">曲全体</option></select></label></div>
+      <canvas id="overview" aria-label="曲全体の波形"></canvas><canvas id="ruler" aria-hidden="true"></canvas></div>
+    <div id="tracks"></div><p id="quiet" class="quiet" hidden></p>
+  </section>
 </main>
-<script type="module" src="app.js?v=15adb6728f"></script>
+<footer>DeFormer (Or Tal / Yossi Adi, Meta FAIR / HUJI) · CC BY-NC 4.0 · <a href="https://facebookresearch.github.io/DeFormer/" target="_blank" rel="noopener">About</a> · <a href="https://github.com/facebookresearch/DeFormer">Code</a> · <a href="https://huggingface.co/facebook/DeFormer">Weights</a> · SADIE II KU100 / Binaural Lab</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js?v=c009fcced8"></script>
 </body>
 </html>

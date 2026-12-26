@@ -27,7 +27,8 @@ window.onYouTubeIframeAPIReady = () => {
 window.stems = {
   load(id) { fresh = false; player.unMute(); player.setVolume(100); player.loadVideoById(id); },
   pause() { player?.pauseVideo?.(); },
-  info() { return { ready: fresh, state: player.getPlayerState(), time: player.getCurrentTime(), duration: player.getDuration(), title: player.getVideoData?.().title || '' }; },
+  // 広告の間は、動画がまだ始まっていない (-1) のに時刻だけが進む
+  info() { const state = player.getPlayerState(), time = player.getCurrentTime(); return { ready: fresh, ad: state === -1 && time > .3, state, time, duration: player.getDuration(), title: player.getVideoData?.().title || '' }; },
 };
 $('allow').onclick = async () => {
   if (!link()) { note('元の画面が見つかりません。このウィンドウを閉じて、元の画面からやり直してください。'); return; }
