@@ -1,12 +1,14 @@
 // Spatial Stems: ブラウザだけで音楽を楽器に分け、立体音響で鳴らす。
 // 分離は separator-worker.js、再生は stem-player.js（どちらも 44.1 kHz）が受け持つ。
-import { youtubeVideoURL, captureTabAudio } from './tab-audio.js';
-import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js';
-import { applyFrontCue } from '../js/front-cue.js';
-import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js';
+import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=ba2cda52ed';
+import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=ba2cda52ed';
+import { applyFrontCue } from '../js/front-cue.js?v=ba2cda52ed';
+import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=ba2cda52ed';
 
 const $ = id => document.getElementById(id);
 const base = new URL('../', import.meta.url);
+// キャッシュバスター。この app.js に付いた ?v=… を、実行時に読むファイルにも付ける（tools/deformer/stamp.mjs）
+const version = new URL(import.meta.url).search;
 const demoBase = 'https://facebookresearch.github.io/DeFormer/';
 const RATE = 44100, BIN = 882; // 波形の 1 本 = 20 ms（separator-worker.js と同じ）
 const slots = [
@@ -193,7 +195,7 @@ async function ensureAudio() {
     try {
       const master = ctx.createGain(), wet = ctx.createGain(), dry = ctx.createGain(); wet.connect(master); dry.connect(master);
       master.gain.value = dbGain(Number($('volume').value));
-      await Promise.all(['808/static/lab/safety-limiter.js', 'worklet/multi-binaural-processor.js', 'deformer/stem-player.js'].map(f => ctx.audioWorklet.addModule(new URL(f, base))));
+      await Promise.all(['808/static/lab/safety-limiter.js', 'worklet/multi-binaural-processor.js', 'deformer/stem-player.js'].map(f => ctx.audioWorklet.addModule(new URL(f + version, base))));
       const limiter = new AudioWorkletNode(ctx, 'lab-safety-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       const eq = new EqChain(ctx), preset = EQ_PRESETS[getSavedEq()] || EQ_PRESETS.flat;
       if (preset) { eq.setProfile(parseParametricEq(preset.text)); eq.enable(preset !== EQ_PRESETS.flat); }
@@ -294,7 +296,7 @@ function autoStart(s, took) {
 }
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL(`separator-worker.js${location.search}`, import.meta.url), { type: 'module' });
+  worker = new Worker(new URL(`separator-worker.js${version}${new URLSearchParams(location.search).has('f32') ? `${version ? '&' : '?'}f32` : ''}`, import.meta.url), { type: 'module' });
   worker.onmessage = ({ data: d }) => {
     if (d.type === 'model') { if (session?.busy && !session.avail) setStatus(d.compile ? 'GPU の準備中…' : d.cached ? 'モデルを読み込み中…' : `モデルをダウンロード中 ${Math.round(d.p * 88)} / 88 MB（初回だけ）`, d.compile ? -1 : d.p); return; }
     const s = session; if (!s || d.id !== undefined && d.id !== s.id) return;
@@ -415,6 +417,6 @@ $('hideQuiet').onchange = syncTracks;
 $('stageLayout').onclick = () => layout('stage'); $('circleLayout').onclick = () => layout('circle'); $('randomLayout').onclick = () => layout('random');
 $('resetMix').onclick = () => { for (const t of tracks) Object.assign(t, { mute: false, solo: false, db: 0 }); syncTracks(); updateMix(); draw(); };
 for (const id of ['volume', 'yaw', 'spatial', 'room']) $(id).addEventListener('input', () => { $('volumeValue').textContent = `${$('volume').value} dB`; $('yawValue').textContent = `${$('yaw').value}°`; updateMix(); draw(); });
-fetch('examples.json').then(check).then(r => r.json()).then(data => { examples = data; $('examples').replaceChildren(...data.map((e, i) => new Option(`${String(i + 1).padStart(2, '0')} · ${label(e.anchor)} / ${Object.keys(e.stems).map(label).join('・')}`, i))); }).catch(e => setStatus(e.message));
+fetch(`examples.json${version}`).then(check).then(r => r.json()).then(data => { examples = data; $('examples').replaceChildren(...data.map((e, i) => new Option(`${String(i + 1).padStart(2, '0')} · ${label(e.anchor)} / ${Object.keys(e.stems).map(label).join('・')}`, i))); }).catch(e => setStatus(e.message));
 if (!navigator.gpu) setStatus('このブラウザは WebGPU に対応していません。最新の Chrome / Edge で開いてください（公式デモの試聴はできます）。');
 tick();
