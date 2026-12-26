@@ -1,13 +1,13 @@
 // Spatial Stems: ブラウザだけで音楽を楽器に分け、立体音響で鳴らす。
 // 分離は separator-worker.js、再生は stem-player.js（どちらも 44.1 kHz）が受け持つ。
-import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=c009fcced8';
-import { PlayerLink, Video } from './youtube.js?v=c009fcced8';
-import { Waves, RATE, BIN } from './waves.js?v=c009fcced8';
-import { SONGS } from './songs.js?v=c009fcced8';
-import { PARAMS, PRESETS, PICKS, TWEAKS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=c009fcced8';
-import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=c009fcced8';
-import { applyFrontCue } from '../js/front-cue.js?v=c009fcced8';
-import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=c009fcced8';
+import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=849b3b40b4';
+import { PlayerLink, Video } from './youtube.js?v=849b3b40b4';
+import { Waves, RATE, BIN } from './waves.js?v=849b3b40b4';
+import { SONGS } from './songs.js?v=849b3b40b4';
+import { PARAMS, PRESETS, PICKS, TWEAKS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=849b3b40b4';
+import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=849b3b40b4';
+import { applyFrontCue } from '../js/front-cue.js?v=849b3b40b4';
+import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=849b3b40b4';
 
 const $ = id => document.getElementById(id);
 const base = new URL('../', import.meta.url);
@@ -462,25 +462,52 @@ async function separateTab(me) {
 const video = new Video($('video'));
 const link = new PlayerLink({
   version,
-  onConnected: async () => { const { ctx } = await ensureAudio(); await link.attach(ctx); run(startVideo); },
+  onConnected: async () => { setPhase(''); try { localStorage.setItem(READY, '1'); } catch { /* 保存できない設定のとき */ } const { ctx } = await ensureAudio(); await link.attach(ctx); run(startVideo); },
   onAudio: feedVideo,
   onFailed: code => {
-    waiting = ''; const s = session; if (s?.video) { runs++; endSession(); setBusy(false); }
+    setPhase(''); const s = session;
+    if (s?.video && s.got && !s.closing) { s.cut = 'YouTube の再生が途中で止まった'; closeFeed(s); return; } // 途中までは聴けるように残す
+    waiting = ''; if (s?.video) { runs++; endSession(); setBusy(false); }
     setStatus([101, 150, 153].includes(code) ? 'この動画は見つからないか、埋め込みでの再生が許可されていません。YouTube で開けるなら、「使い方」のいちばん下の方法を使ってください。' : `YouTube でこの動画を再生できません（${code}）。URL を確かめてください。`);
     if ([101, 150, 153].includes(code)) $('byTab').open = true;
   },
-  onClosed: () => { if (session?.video && !session.closing) closeFeed(session); },
+  onClosed: () => { const s = session; if (!s?.video || s.closing) return; if (s.got) { s.cut = '小さなウィンドウが閉じられた'; closeFeed(s); } else { runs++; endSession(); setBusy(false); setPhase('closed'); } },
+  onPhase: name => setPhase(name),
 });
 let wanted = '';
+/* 再生ウィンドウで許可してもらうまでの案内。[いまの段, 見出し, 説明, ボタン] */
+const READY = 'spatial-stems-ready', PHASES = {
+  open: [1, '小さなウィンドウを開いています', '見えないときは、下のボタンで前に出せます。', 'front'],
+  start: [2, '開いたウィンドウで「はじめる」を押してください', '見えないときは、下のボタンで前に出せます。', 'front'],
+  ask: [3, 'Chrome の「許可する」を押してください', '小さなウィンドウの中に出ています。「タブの音声も許可する」はオンのままにします。', 'front'],
+  denied: [2, 'まだ許可されていません', '小さなウィンドウの「もう一度」を押し、Chrome の確認で「許可する」をえらんでください。', 'front'],
+  noaudio: [2, '音がオフになっていました', '小さなウィンドウの「もう一度」を押し、「タブの音声も許可する」をオンにしてください。', 'front'],
+  closed: [1, '小さなウィンドウが閉じられました', 'YouTube の音を受け取るのに使います。もう一度開いて、閉じずに置いておいてください。', 'open'],
+  blocked: [1, 'ウィンドウを開くのを Chrome が止めました', 'アドレスバーの右端に出たアイコンを押して許可してから、もう一度開いてください。', 'open'],
+};
+let phase = '';
+function setPhase(name) {
+  if (name === 'failed') return; // onFailed が知らせる
+  const was = phase; phase = name; $('steps').hidden = !name; if (!name) { if (was) { waiting = ''; $('cancel').hidden = true; } return; }
+  const [step, title, note, button] = PHASES[name]; waiting = title; setStatus(note, -1); $('cancel').hidden = false;
+  [...$('steps').children].forEach((li, i) => { li.className = i + 1 < step ? 'done' : i + 1 === step ? 'now' : ''; });
+  $('waitBar').hidden = button === 'open'; $('progress').hidden = button === 'open'; $('showPlayer').textContent = button === 'open' ? 'もう一度開く' : '小さなウィンドウを前に出す'; $('showPlayer').hidden = false;
+}
+const canCapture = () => !!navigator.mediaDevices?.getDisplayMedia && !!navigator.mediaDevices.getSupportedConstraints().suppressLocalAudioPlayback;
 const videoId = url => new URL(youtubeVideoURL(url)).searchParams.get('v');
 function playUrl() {
   let id; try { id = videoId($('url').value); } catch { setStatus('YouTube 動画の URL を入力してください。'); return; }
   if (!navigator.gpu) return;
-  wanted = id; openShelf(false);
+  if (!canCapture()) { setStatus('このブラウザでは YouTube の音を受け取れません。PC の Chrome か Edge で開くか、「ファイル」から音声を開いてください。'); toast('YouTube は PC の Chrome / Edge で使えます'); return; }
+  wanted = id; let known = link.live; try { known ||= !!localStorage.getItem(READY); } catch { /* 読めない設定のとき */ }
+  if (known) connect(); else $('guide').showModal(); // 一度もつないだことがなければ、先に流れを見せる
+}
+/** 再生ウィンドウを開く。クリックの直後に呼ぶ */
+function connect() {
+  const id = wanted; openShelf(false);
   try {
-    if (link.open(id)) { run(startVideo); return; }
-    runs++; endSession(); setBusy(false); setPlaying(false); waiting = '小さなウィンドウで「許可」を押してください'; ensureAudio().catch(e => setStatus(`エラー: ${e.message}`)); getWorker().postMessage({ type: 'load' });
-    setStatus('小さな再生ウィンドウが開きました。その中の「許可して再生」を押し、続く Chrome の確認で「許可する」を押してください。', -1);
+    const opened = link.open(id); if (opened) { run(startVideo); return; }
+    runs++; endSession(); setBusy(false); setPlaying(false); setPhase(opened === null ? 'blocked' : 'open'); if (opened === null) return; ensureAudio().catch(e => setStatus(`エラー: ${e.message}`)); getWorker().postMessage({ type: 'load' });
   } catch (e) { setStatus(e.message); }
 }
 async function startVideo() {
@@ -488,8 +515,8 @@ async function startVideo() {
   Object.assign(s, { got: 0, limit: Number($('length').value), anchors: [], odd: 0 });
   s.stopCapture = () => { link.pause(); closeFeed(s); }; $('captureStop').hidden = false; $('captureStop').onclick = s.stopCapture;
   const done = separation(s); w.postMessage({ type: 'start', id: s.id, quality: $('quality').value });
-  waiting = 'もうすぐ鳴ります'; setStatus('YouTube の再生を待っています…', -1); link.load(s.video);
-  await done; setStatus(s.avail ? '最後まで分離しました。どこからでも聴き直せます。別の URL を入れると次の曲に切り替わります。' : '音を取り込めませんでした。もう一度「▶ 再生」を押してください。');
+  $('waitBar').hidden = false; $('showPlayer').textContent = '小さなウィンドウを前に出す'; waiting = 'もうすぐ鳴ります'; setStatus('YouTube の再生を待っています…', -1); link.load(s.video);
+  await done; setStatus(s.cut ? `${s.cut}ので、ここまでを分離しました。「▶ 再生」で最初からやり直せます。` : s.avail ? '最後まで分離しました。どこからでも聴き直せます。別の URL を入れると次の曲に切り替わります。' : '音を取り込めませんでした。もう一度「▶ 再生」を押してください。');
 }
 function closeFeed(s) {
   if (s.closing) return; s.closing = true; $('captureStop').hidden = true; worker?.postMessage({ type: 'end', id: s.id });
@@ -510,13 +537,16 @@ function feedVideo(left, right, info) {
   if (s.limit && s.got >= s.limit * RATE) s.stopCapture();
 }
 setInterval(() => {
-  const s = session; if (!s?.video || s.closing) { $('showPlayer').hidden = link.live || !waiting || !link.win || link.win.closed; return; }
+  const s = session; if (phase) { if (phase !== 'closed' && phase !== 'blocked' && link.gone) setPhase('closed'); return; }
+  if (!s?.video || s.closing) { $('showPlayer').hidden = true; return; }
   const i = link.info(); if (s.got && i.ready && i.state === 0) { closeFeed(s); return; }
   // YouTube の広告。飛ばすかどうかは見ている人が決めるので、知らせてウィンドウを出せるようにするだけ
-  if (i.ad !== !!s.ad) { s.ad = i.ad; if (waiting) waiting = i.ad ? '広告のあとに始まります' : 'もうすぐ鳴ります'; if (i.ad) setStatus('再生ウィンドウで YouTube の広告が流れています。「スキップ」が出たら、そこで押せます。', -1); else if (!s.got) setStatus('取り込み中… 最初の音が出るまで数秒かかります。', -1); }
+  if (i.ad !== !!s.ad) { s.ad = i.ad; if (waiting) waiting = i.ad ? '広告のあとに始まります' : 'もうすぐ鳴ります'; if (i.ad) setStatus('小さなウィンドウで YouTube の広告が流れています。「スキップ」が出たら、そこで押せます。', -1); else if (!s.got) setStatus('取り込み中… 最初の音が出るまで数秒かかります。', -1); }
   $('showPlayer').hidden = !s.ad;
 }, 500);
-$('showPlayer').onclick = () => link.front();
+$('showPlayer').onclick = () => { if (phase === 'closed' || phase === 'blocked') connect(); else link.front(); };
+$('guideOpen').onclick = () => { $('guide').close(); connect(); };
+$('guideClose').onclick = () => $('guide').close();
 function videoTime(s, pos) { const a = s.anchors.findLast(x => x.at <= pos + .01); return a ? Math.max(0, pos + a.off) : null; }
 /* ---------------- 画面の操作 ---------------- */
 for (const t of tracks) makeTrack(t);
@@ -555,7 +585,7 @@ $('showVideo').onchange = () => { video.on = $('showVideo').checked; video.show(
 $('openYoutube').onclick = () => { try { window.open(youtubeVideoURL($('url').value), '_blank', 'noopener'); setStatus('動画のタブを開きました。この画面に戻って ② を押してください。'); } catch { setStatus('YouTube 動画の URL を入力してください。'); } };
 $('loadYoutube').onclick = () => run(separateTab);
 $('audioFile').onchange = () => run(async me => { const file = $('audioFile').files[0]; if (!file) return; await separateBytes(me, await file.arrayBuffer(), file.name, Number($('length').value)); $('audioFile').value = ''; });
-$('cancel').onclick = () => { const s = session; runs++; waiting = ''; endSession(); setBusy(false); if (s?.avail) finish(s, Math.round(s.avail * RATE)); setStatus(s?.avail ? '中止しました。分離できたところまで再生できます。' : '中止しました。'); };
+$('cancel').onclick = () => { if (phase) { setPhase(''); if (!link.live) link.win?.close(); } const s = session; runs++; waiting = ''; endSession(); setBusy(false); if (s?.avail) finish(s, Math.round(s.avail * RATE)); setStatus(s?.avail ? '中止しました。分離できたところまで再生できます。' : '中止しました。'); };
 $('play').onclick = () => setPlaying(!play.on).catch(e => setStatus(`再生エラー: ${e.message}`));
 $('stop').onclick = () => { setPlaying(false); seek(0); };
 $('seek').addEventListener('input', () => seek(Number($('seek').value)));

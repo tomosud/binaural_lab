@@ -1,21 +1,23 @@
 // YouTube の再生。音は小さな再生ウィンドウ (player.html) が鳴らして取り込み、
 // 映像は、この画面に埋め込んだ消音の同じ動画を、分離した音の位置に合わせて動かす。
-import { tapStream } from './tab-audio.js?v=c009fcced8';
+import { tapStream } from './tab-audio.js?v=849b3b40b4';
 
 /** 再生ウィンドウとのつなぎ役。一度許可すれば、曲を変えても使い続けられる */
 export class PlayerLink {
-  constructor({ version, onConnected, onAudio, onFailed, onClosed }) {
+  constructor({ version, onConnected, onAudio, onFailed, onClosed, onPhase }) {
     Object.assign(this, { version, onConnected, onAudio, onFailed, onClosed, win: null, live: false });
-    window.stemsLink = { connected: s => this.connected(s), failed: code => onFailed(code) };
+    window.stemsLink = { connected: s => this.connected(s), failed: code => onFailed(code), phase: name => onPhase(name) };
     window.addEventListener('pagehide', () => this.win?.close());
   }
-  /** クリックの直後に呼ぶ（ブラウザがウィンドウを開くのを許すのは、そのときだけ） */
+  /** クリックの直後に呼ぶ（ブラウザがウィンドウを開くのを許すのは、そのときだけ）。true: もうつながっている、false: 開いた、null: 止められた */
   open(id) {
     if (this.live && !this.win.closed) return true;
     this.live = false; const q = new URLSearchParams(this.version); q.set('id', id);
     // Chrome の確認画面はウィンドウの中に出る。小さいと許可ボタンが隠れるので、大きく開き、許可の後で player.html が縮める
-    this.win = window.open(new URL(`player.html?${q}`, import.meta.url), 'spatial-stems-player', `popup,width=${Math.min(680, screen.availWidth)},height=${Math.min(760, screen.availHeight - 40)}`);
-    if (!this.win) throw new Error('再生ウィンドウを開けませんでした。アドレスバーの右端でポップアップを許可してください。');
+    // 元の画面の案内（左側）が隠れないよう、右に寄せて開く
+    const width = Math.min(680, screen.availWidth), height = Math.min(760, screen.availHeight - 40), left = Math.round(Math.max(screenX, screenX + outerWidth - width - 24)), top = Math.round(screenY + 60);
+    this.win = window.open(new URL(`player.html?${q}`, import.meta.url), 'spatial-stems-player', `popup,width=${width},height=${height},left=${left},top=${top}`);
+    if (!this.win) return null;
     this.win.focus(); return false;
   }
   async connected(stream) { this.stream = stream; await this.onConnected(); }
@@ -24,6 +26,8 @@ export class PlayerLink {
     this.stop = await tapStream(ctx, this.stream, (l, r) => this.onAudio(l, r, this.info()), () => { this.live = false; this.onClosed(); });
   }
   load(id) { this.win.stems.load(id); window.focus(); }
+  /** 許可の前に閉じられたか */
+  get gone() { return !this.live && !!this.win?.closed; }
   /** 再生ウィンドウを前に出す（クリックの直後に呼ぶ） */
   front() { try { this.win?.focus(); } catch { /* 閉じられた後 */ } }
   pause() { try { this.win?.stems?.pause(); } catch { /* 閉じられた後 */ } }

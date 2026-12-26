@@ -1,14 +1,27 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>再生ウィンドウ | Spatial Stems</title>
 <style>
-html,body{margin:0;height:100%;background:#101419;color:#e5edf2;font:14px/1.6 system-ui,sans-serif;overflow:hidden}
-#yt,#yt iframe,iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-#cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:#101419f2}
-#cover[hidden]{display:none}button{font:700 16px system-ui,sans-serif;padding:12px 26px;border:0;border-radius:6px;background:#5ed6ba;color:#10201e;cursor:pointer}button:disabled{opacity:.4;cursor:default}
-p{margin:0;font-size:12px;color:#9fb0bc}
+:root{--ink:#2a1a4d;--sun:#ffd43d;--pop:#ff6a5b}*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--ink);color:#fff8ea;font:500 14px/1.6 'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}#screen{position:relative;flex:1;min-height:0}#yt,#screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+button{font:800 13px/1 inherit;font-family:inherit;border:0;border-radius:12px;padding:8px 14px;cursor:pointer;background:#fff;color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+#bar{display:flex;align-items:center;gap:10px;background:var(--sun);color:var(--ink);padding:6px 10px;font-size:12.5px;font-weight:800;line-height:1.3}#bar span{flex:1}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 20px;text-align:center;background:var(--sun);color:var(--ink);overflow:auto}
+h1{font-size:25px;line-height:1.35;margin:0;font-weight:800}p{margin:0;max-width:40ch}h1,p{word-break:auto-phrase;text-wrap:balance}
+#allow{background:var(--pop);color:#fff;font-size:22px;padding:18px 46px;border-radius:18px;text-shadow:0 1px 0 #b93527}#allow:not(:disabled){animation:beat 1.3s infinite}@keyframes beat{50%{transform:scale(1.05)}}
+/* 次に出る Chrome の確認画面の見本（絵なので押せない） */
+#sample{pointer-events:none;background:#ffe88f;border-radius:18px;padding:12px 16px 16px;margin-top:6px}#sample>b{display:block;margin-bottom:8px}
+.mock{width:290px;background:#fff;color:#333;border-radius:12px;padding:12px;text-align:left;font-size:11px;box-shadow:0 3px 10px #2a1a4d33}.mock i{display:block;font-style:normal}.mock .pic{height:46px;margin:8px 60px;border-radius:6px;background:var(--ink)}
+.mock .voice{display:flex;justify-content:space-between;align-items:center;background:#edf1fb;border-radius:6px;padding:5px 8px}.mock .voice::after{content:'';width:24px;height:12px;border-radius:9px;background:radial-gradient(circle at 18px 6px,#fff 4px,#0b57d0 4.5px)}
+.mock .two{display:flex;justify-content:flex-end;gap:7px;margin-top:9px}.mock .two span{background:#d3e3fd;border-radius:12px;padding:4px 11px;font-weight:800}.mock .two span:first-child{outline:3px solid var(--pop);outline-offset:2px}
+/* 確認中は Chrome が全体を暗くするので、暗くなっても読める明るい文字にする */
+#cover.asking{justify-content:flex-end;padding-bottom:34px;background:var(--ink);color:#fff}#cover.asking h1{color:#ffe566}#cover.asking h1::before{content:'↑';display:block;font-size:34px;line-height:1;animation:up 1s infinite}@keyframes up{50%{transform:translateY(-8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
-<div id="yt"></div>
-<div id="cover"><button id="allow" disabled>許可して再生</button><p id="note">動画を準備中…</p></div>
+<div id="bar" hidden><span>閉じないで、後ろに置いておいてください。音は元の画面から鳴ります</span><button id="back">元の画面へ</button></div>
+<div id="screen"><div id="yt"></div></div>
+<div id="cover"><h1 id="head">動画を準備しています…</h1><button id="allow" disabled>はじめる</button><p id="note">ここで YouTube を流し、その音を元の画面へ渡します。</p>
+<div id="sample" aria-hidden="true"><b>次に、Chrome がこう聞いてきます</b><div class="mock"><i>このタブの表示を許可しますか？</i><i class="pic"></i><i class="voice">タブの音声も許可する</i><div class="two"><span>許可する</span><span>キャンセル</span></div></div></div></div>
 <script>
 // YouTube を鳴らし、このウィンドウ自身の音を元の画面 (window.opener) へ渡す。
 // 元の画面とは同じサイトなので、下の stems を直接呼び合う。
@@ -16,14 +29,19 @@ const $ = id => document.getElementById(id), id0 = new URLSearchParams(location.
 const link = () => { try { return window.opener?.stemsLink; } catch { return null; } };
 const constraints = { suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
 let player, fresh = false; // fresh: 頼まれた動画が実際に動き始めたか（前の動画の知らせと区別する）
-const note = text => { $('note').textContent = text; };
+/** いまの段階を、このウィンドウと元の画面の両方に出す */
+function show(phase, head, note, button = '') {
+  $('head').textContent = head; $('note').textContent = note; $('cover').className = phase === 'ask' ? 'asking' : '';
+  $('allow').hidden = !button; $('allow').textContent = button || 'はじめる'; $('sample').hidden = phase === 'ask' || phase === 'failed'; link()?.phase(phase);
+}
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player('yt', { videoId: id0, playerVars: { rel: 0, playsinline: 1, controls: 1 }, events: {
-    onReady: () => { $('allow').disabled = false; note('次に出る Chrome の確認で、下の「許可する」を押してください。音声はオンのままにします。ボタンが見えないときは、このウィンドウを大きくしてください。'); },
+    onReady: () => { if ($('cover').className || failed) return; $('allow').disabled = false; show('start', 'あと 2 回押すだけです', 'まず「はじめる」、つぎに Chrome の「許可する」。許可は、このウィンドウの音を受け取るためだけに使い、音はこの PC の外へ送りません。', 'はじめる'); },
     onStateChange: e => { if (e.data === 1) fresh = true; },
-    onError: e => { note('この動画は再生できません。'); link()?.failed(e.data); },
+    onError: e => { failed = true; show('failed', 'この動画は再生できません', '元の画面で、別の曲をえらんでください。'); link()?.failed(e.data); },
   } });
 };
+let failed = false;
 window.stems = {
   load(id) { fresh = false; player.unMute(); player.setVolume(100); player.loadVideoById(id); },
   pause() { player?.pauseVideo?.(); },
@@ -31,14 +49,20 @@ window.stems = {
   info() { const state = player.getPlayerState(), time = player.getCurrentTime(); return { ready: fresh, ad: state === -1 && time > .3, state, time, duration: player.getDuration(), title: player.getVideoData?.().title || '' }; },
 };
 $('allow').onclick = async () => {
-  if (!link()) { note('元の画面が見つかりません。このウィンドウを閉じて、元の画面からやり直してください。'); return; }
+  if (!link()) { show('failed', '元の画面が見つかりません', 'このウィンドウを閉じて、元の画面で曲をえらび直してください。'); return; }
   try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: 320, height: 180, frameRate: 1 }, audio: constraints, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude' });
-    if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); note('音声が共有されていません。もう一度押し、「タブの音声も共有する」をオンにしてください。'); return; }
-    $('cover').hidden = true; link().connected(stream);
-    window.resizeTo(480, 340); // 大きく開いたのは確認画面のため
-  } catch (e) { note(e.name === 'NotAllowedError' ? '共有がキャンセルされました。もう一度押すとやり直せます。' : `エラー: ${e.message}`); }
+    const asking = navigator.mediaDevices.getDisplayMedia({ video: { width: 320, height: 180, frameRate: 1 }, audio: constraints, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude' });
+    show('ask', '上の確認で「許可する」を押してください', '「タブの音声も許可する」はオンのままにします。ボタンが見えないときは、このウィンドウを大きくしてください。');
+    const stream = await asking;
+    if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); show('noaudio', '音がオフになっていました', 'もう一度押し、「タブの音声も許可する」をオンにしてから「許可する」を押してください。', 'もう一度'); return; }
+    $('cover').hidden = true; $('bar').hidden = false; link().connected(stream);
+    window.resizeTo(480, 380); // 大きく開いたのは確認画面のため
+  } catch (e) {
+    if (e.name === 'NotAllowedError') show('denied', '許可されませんでした', '音を受け取れないと、楽器に分けられません。もう一度押し、Chrome の確認で「許可する」をえらんでください。', 'もう一度');
+    else show('denied', 'うまくいきませんでした', `もう一度押してください（${e.message}）。`, 'もう一度');
+  }
 };
+$('back').onclick = () => { try { window.opener.focus(); } catch { /* 元の画面が閉じられた後 */ } };
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body></html>
