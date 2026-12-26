@@ -1,12 +1,12 @@
 // Spatial Stems: ブラウザだけで音楽を楽器に分け、立体音響で鳴らす。
 // 分離は separator-worker.js、再生は stem-player.js（どちらも 44.1 kHz）が受け持つ。
-import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=fa7ceba469';
-import { PlayerLink, Video } from './youtube.js?v=fa7ceba469';
-import { Waves, RATE, BIN } from './waves.js?v=fa7ceba469';
-import { PARAMS, PRESETS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=fa7ceba469';
-import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=fa7ceba469';
-import { applyFrontCue } from '../js/front-cue.js?v=fa7ceba469';
-import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=fa7ceba469';
+import { youtubeVideoURL, captureTabAudio } from './tab-audio.js?v=a98e2c0f5d';
+import { PlayerLink, Video } from './youtube.js?v=a98e2c0f5d';
+import { Waves, RATE, BIN } from './waves.js?v=a98e2c0f5d';
+import { PARAMS, PRESETS, NEUTRAL, PartEffects, makeReverb, isNeutral, presetOf } from './effects.js?v=a98e2c0f5d';
+import { loadManifest, loadPreparedHrtf } from '../js/hrtf-loader.js?v=a98e2c0f5d';
+import { applyFrontCue } from '../js/front-cue.js?v=a98e2c0f5d';
+import { EqChain, EQ_PRESETS, parseParametricEq, getSavedEq } from '../js/eq.js?v=a98e2c0f5d';
 
 const $ = id => document.getElementById(id);
 const base = new URL('../', import.meta.url);
@@ -414,7 +414,7 @@ function playUrl() {
   try {
     if (link.open(id)) { run(startVideo); return; }
     runs++; endSession(); setBusy(false); ensureAudio().catch(e => setStatus(`エラー: ${e.message}`)); getWorker().postMessage({ type: 'load' });
-    setStatus('小さな再生ウィンドウが開きました。その中の「許可して再生」を押し、確認で「共有」を選んでください。', -1);
+    setStatus('小さな再生ウィンドウが開きました。その中の「許可して再生」を押し、続く Chrome の確認で「許可する」を押してください。', -1);
   } catch (e) { setStatus(e.message); }
 }
 async function startVideo() {

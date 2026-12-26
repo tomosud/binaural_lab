@@ -1,6 +1,6 @@
 // YouTube の再生。音は小さな再生ウィンドウ (player.html) が鳴らして取り込み、
 // 映像は、この画面に埋め込んだ消音の同じ動画を、分離した音の位置に合わせて動かす。
-import { tapStream } from './tab-audio.js?v=fa7ceba469';
+import { tapStream } from './tab-audio.js?v=a98e2c0f5d';
 
 /** 再生ウィンドウとのつなぎ役。一度許可すれば、曲を変えても使い続けられる */
 export class PlayerLink {
@@ -13,7 +13,8 @@ export class PlayerLink {
   open(id) {
     if (this.live && !this.win.closed) return true;
     this.live = false; const q = new URLSearchParams(this.version); q.set('id', id);
-    this.win = window.open(new URL(`player.html?${q}`, import.meta.url), 'spatial-stems-player', 'popup,width=520,height=330');
+    // Chrome の確認画面はウィンドウの中に出る。小さいと許可ボタンが隠れるので、大きく開き、許可の後で player.html が縮める
+    this.win = window.open(new URL(`player.html?${q}`, import.meta.url), 'spatial-stems-player', `popup,width=${Math.min(680, screen.availWidth)},height=${Math.min(760, screen.availHeight - 40)}`);
     if (!this.win) throw new Error('再生ウィンドウを開けませんでした。アドレスバーの右端でポップアップを許可してください。');
     this.win.focus(); return false;
   }

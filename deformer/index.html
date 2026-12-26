@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DeFormer | Binaural Lab</title>
-  <link rel="stylesheet" href="style.css?v=fa7ceba469">
+  <link rel="stylesheet" href="style.css?v=a98e2c0f5d">
 </head>
 <body>
 <header><a href="../" class="back">← Binaural Lab</a><span>研究デモ / MUSIC SOURCE SEPARATION</span><a href="https://facebookresearch.github.io/DeFormer/" target="_blank" rel="noopener">DeFormer ↗</a></header>
@@ -15,7 +15,7 @@
     <div id="youtube" class="tab">
       <form id="youtubeForm" novalidate class="source-row"><label>YouTube URL<input type="url" id="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label><button id="playYoutube" class="primary">▶ 再生</button></form>
       <label class="inline">サンプル <select id="youtubeExamples"><option value="">選択してください</option></select></label>
-      <p class="hint">最初だけ小さな再生ウィンドウが開くので、「許可して再生」→「共有」を押します。ウィンドウは閉じずに後ろへ回して構いません。次からは、違う URL を入れるだけで切り替わります。</p>
+      <p class="hint">最初だけ小さな再生ウィンドウが開くので、「許可して再生」を押し、続く Chrome の確認で「許可する」を押します。ウィンドウは閉じずに後ろへ回して構いません。次からは、違う URL を入れるだけで切り替わります。</p>
       <details id="byTab" class="hint"><summary>埋め込みできない動画のとき（別のタブから取り込む）</summary>
         <div class="tab-buttons"><button id="openYoutube">① YouTube を開く ↗</button><button id="loadYoutube">② タブの音を取り込む</button></div>
         <ol class="steps"><li>① で動画のタブを開き、一時停止して先頭に戻します。</li><li>この画面に戻って ② を押し、YouTube のタブを選んで「タブの音声も共有する」をオンにします。</li><li>YouTube 側で再生すると、数秒遅れで分離した音がこの画面から鳴ります。</li></ol></details>
@@ -38,6 +38,6 @@
   </div>
   <footer>DeFormer (Or Tal / Yossi Adi, Meta FAIR / HUJI) · CC BY-NC 4.0 · <a href="https://github.com/facebookresearch/DeFormer">Code</a> · <a href="https://huggingface.co/facebook/DeFormer">Weights</a> · SADIE II KU100 / Binaural Lab</footer>
 </main>
-<script type="module" src="app.js?v=fa7ceba469"></script>
+<script type="module" src="app.js?v=a98e2c0f5d"></script>
 </body>
 </html>

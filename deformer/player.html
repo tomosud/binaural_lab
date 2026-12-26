@@ -19,7 +19,7 @@ let player, fresh = false; // fresh: 頼まれた動画が実際に動き始め�
 const note = text => { $('note').textContent = text; };
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player('yt', { videoId: id0, playerVars: { rel: 0, playsinline: 1, controls: 1 }, events: {
-    onReady: () => { $('allow').disabled = false; note('次に出る確認で「共有」を選んでください。タブの音声はオンのままにします。'); },
+    onReady: () => { $('allow').disabled = false; note('次に出る Chrome の確認で、下の「許可する」を押してください。音声はオンのままにします。ボタンが見えないときは、このウィンドウを大きくしてください。'); },
     onStateChange: e => { if (e.data === 1) fresh = true; },
     onError: e => { note('この動画は再生できません。'); link()?.failed(e.data); },
   } });
@@ -35,6 +35,7 @@ $('allow').onclick = async () => {
     const stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: 320, height: 180, frameRate: 1 }, audio: constraints, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude' });
     if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); note('音声が共有されていません。もう一度押し、「タブの音声も共有する」をオンにしてください。'); return; }
     $('cover').hidden = true; link().connected(stream);
+    window.resizeTo(480, 340); // 大きく開いたのは確認画面のため
   } catch (e) { note(e.name === 'NotAllowedError' ? '共有がキャンセルされました。もう一度押すとやり直せます。' : `エラー: ${e.message}`); }
 };
 </script>
